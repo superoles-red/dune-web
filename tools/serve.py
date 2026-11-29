@@ -8,6 +8,7 @@ import socketserver
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
+SERVE_WEB = WEB
 
 EXTRA_TYPES = {
     ".mjs": "text/javascript",
@@ -24,7 +25,7 @@ EXTRA_TYPES = {
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=WEB, **kwargs)
+        super().__init__(*args, directory=SERVE_WEB, **kwargs)
 
     def guess_type(self, path):
         ext = os.path.splitext(path)[1].lower()
@@ -44,7 +45,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=4188)
+    parser.add_argument("--web", default=WEB, help="directory to serve (default: repo web/)")
     args = parser.parse_args()
+    global SERVE_WEB
+    SERVE_WEB = os.path.abspath(args.web)
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer(("127.0.0.1", args.port), Handler) as httpd:
         print(f"Serving {WEB} on http://127.0.0.1:{args.port}/", flush=True)
