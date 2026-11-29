@@ -553,6 +553,9 @@ export class DuneHost {
     return { steps: done, ...this.snapshot() };
   }
 
+  /** App-driven emulation speed multiplier for UI transition fades only. */
+  setTimeScale(scale) { this.timeScale = Math.max(1, Math.min(4, Number(scale) || 1)); }
+
   start({ maxCatchUpSeconds = 0.1 } = {}) {
     if (this.running) return;
     if (!this.booted) throw new HostError('boot() before start()');
@@ -564,7 +567,7 @@ export class DuneHost {
       if (!this.running) return;
       const elapsedMs = Math.min(now - this.lastTick, 1000);
       this.lastTick = now;
-      let credit = (elapsedMs * this.masterHz) / 1000;
+      let credit = (elapsedMs * this.masterHz) / 1000 * (this.timeScale || 1);
       if (credit > maxCatchUp) credit = maxCatchUp;
       const target = this.lastCycles + credit;
       const started = performance.now();

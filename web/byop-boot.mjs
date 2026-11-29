@@ -1054,6 +1054,24 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (ui.curtain?.element) ui.curtain.element.style.pointerEvents = storyIntro ? 'none' : '';
     }, 200);
     window.addEventListener('beforeunload', () => clearInterval(introTapTimer));
+    // Native menu fades (options, pause, building, briefing) are rendered by the
+    // game itself; run emulation a bit faster only while a legacy transition is
+    // actually covering/awaiting a native scene, then return to real time.
+    let transitionBoosted = false;
+    const transitionTurbo = setInterval(() => {
+      const ui = window.__DUNE_UI__;
+      if (!ui || !host.setTimeScale) return;
+      const active = !!(ui.busy || ui.pendingScreen || ui.curtain?.active || ui.building?.transitioning || ui.building?.holdFrame);
+      const scale = active ? 2.5 : 1;
+      host.setTimeScale(scale);
+      if (transitionBoosted && scale === 1) {
+        transitionBoosted = false;
+        try { host.audio?.flush?.(); } catch { /* audio optional */ }
+      } else if (scale > 1) {
+        transitionBoosted = true;
+      }
+    }, 60);
+    window.addEventListener('beforeunload', () => clearInterval(transitionTurbo));
     // Never leave the black transition curtain covering a stuck native route
     // (e.g. a poll that never matches because the scene is 'unknown').
     setInterval(() => {
