@@ -952,7 +952,10 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (!ui || !ui.pendingScreen || !ui.busy) return;
       const pending = ui.pendingScreen;
       if (!pending.__byopSince) pending.__byopSince = performance.now();
-      if (performance.now() - pending.__byopSince < 8000) return;
+      // The main-menu route is the most common stall (pause -> MAIN MENU); do
+      // not leave the black curtain up for 8 seconds, recover quickly.
+      const limit = pending.kind === 'frontend' ? 2500 : 5000;
+      if (performance.now() - pending.__byopSince < limit) return;
       record('route-timeout', `${pending.kind}`);
       try { ui.failNative?.(pending, Error('native route timeout')); } catch (error) { record('route-timeout-fail', error.message); }
     }, 1000);

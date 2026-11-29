@@ -188,6 +188,36 @@ static void dune_expanded_black(uint8_t *dst, size_t pixels) {
 static void dune_expanded_world(uint8_t *dst, int w, int h, const uint8_t *src, int sw, int sh,
                                 double scale, double offset_x, double offset_y) {
     if (!(scale > 0.0) || sw < 1 || sh < 1) return;
+    /* Zooming out (scale < 1) must be area-filtered: point sampling a 2x larger
+       world raster down into the native frame aliases units/terrain into the
+       deformed mess seen at zoom 50. */
+    if (offset_x == 0.0 && offset_y == 0.0 && scale < 1.0) {
+        double inv = 1.0 / scale;
+        for (int y = 0; y < h; ++y) {
+            int y0 = (int)((double)y * inv);
+            int y1 = (int)(((double)y + 1.0) * inv);
+            if (y0 < 0) y0 = 0;
+            if (y1 <= y0) y1 = y0 + 1;
+            if (y1 > sh) y1 = sh;
+            for (int x = 0; x < w; ++x) {
+                int x0 = (int)((double)x * inv);
+                int x1 = (int)(((double)x + 1.0) * inv);
+                if (x0 < 0) x0 = 0;
+                if (x1 <= x0) x1 = x0 + 1;
+                if (x1 > sw) x1 = sw;
+                unsigned r = 0, g = 0, b = 0, n = 0;
+                for (int sy = y0; sy < y1; ++sy) {
+                    for (int sx = x0; sx < x1; ++sx) {
+                        size_t sq = ((size_t)sy * (size_t)sw + (size_t)sx) * 4u;
+                        r += src[sq]; g += src[sq + 1u]; b += src[sq + 2u]; n += 1u;
+                    }
+                }
+                size_t dq = ((size_t)y * (size_t)w + (size_t)x) * 4u;
+                if (n) { dst[dq] = (uint8_t)(r / n); dst[dq + 1u] = (uint8_t)(g / n); dst[dq + 2u] = (uint8_t)(b / n); }
+            }
+        }
+        return;
+    }
     /* Integer scales (the native-resolution phone path uses 1:1) are copied
        exactly; interpolating at 1:1 would blend every pixel with its neighbour
        and look greasy. */
