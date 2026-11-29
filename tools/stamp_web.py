@@ -20,6 +20,7 @@ WEB = ROOT / "web"
 ENTRY = WEB / "index.html"
 SKIP_DIRS = {"vendor", "ui-assets", "language-assets", "icons", "credits", "tutorial-assets", "next", "node_modules", "pyodide", "host"}
 IMPORT_RE = re.compile(r"(\bfrom\s*|\bimport\s*)(['\"])(\.{1,2}/[^'\"?]+\.m?js)(\?[^'\"]*)?(['\"])")
+DYNAMIC_IMPORT_RE = re.compile(r"(\bimport\s*\(\s*)(['\"])(\.{1,2}/[^'\"?]+\.m?js)(\?[^'\"]*)?(['\"])")
 
 
 def digest(*names: str) -> str:
@@ -47,6 +48,10 @@ def stamp_module_graph(build: str) -> int:
         updated, count = IMPORT_RE.subn(
             lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}?v={build}{m.group(5)}", text
         )
+        updated, extra = DYNAMIC_IMPORT_RE.subn(
+            lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}?v={build}{m.group(5)}", updated
+        )
+        count += extra
         if count:
             path.write_text(updated, encoding="utf-8")
             changed += count
