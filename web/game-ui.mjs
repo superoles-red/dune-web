@@ -347,7 +347,7 @@ export class GameInterface {
   const mission=validMission(s.activeRunMission)?s.activeRunMission:validMission(this.activeRun?.mission)?this.activeRun.mission:validMission(s.mission)?s.mission:1;
   if(!this.demoMode&&!this.trainingMode&&validHouse(house)&&validMission(mission)){
    const name=this.missionName(house,mission);
-   const lines=[HOUSE_NAMES[house]+' - MISSION '+mission,...(/^MISSION\s*\d+$/i.test(name)?[]:[name]),'','ТЕКУЩАЯ МИССИЯ БУДЕТ НАЧАТА ЗАНОВО.'];
+   const lines=[HOUSE_NAMES[house]+' - MISSION '+mission,...(/^MISSION\s*\d+$/i.test(name)?[]:[name]),'','THE CURRENT MISSION WILL BE RESTARTED.'];
    if(!await this.dialog.ask({title:'RESTART MISSION?',lines,confirm:'RESTART'}))return;
    this.fromConfirmation=true;
    return this.startMission(house,mission);
