@@ -573,6 +573,16 @@ function deferredFrontendFixture(host, romSha, gameSha, stateRef) {
   const snapshot = async () => {
     if (stateRef && stateRef.frontendState && stateRef.frontendState.length >= IGN_SAVE_BYTES) return stateRef.frontendState;
     if (capture) return capture;
+    // A previous session already captured the main menu: use it immediately so
+    // opening OPTIONS during the intro does not wait for this boot's intro.
+    try {
+      const cached = await readCachedFrontendState(romSha, gameSha);
+      if (cached && cached.length >= IGN_SAVE_BYTES) {
+        stateRef.frontendState = cached;
+        window.__BYOP_FIXTURE__ = 'cached';
+        return cached;
+      }
+    } catch { /* no cached fixture: fall through to the live capture */ }
     capture = (async () => {
       const readCampaign = () => {
         const pointer = host.exports.dune_web_campaign_json();
@@ -1079,7 +1089,12 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         if (turboWasFast) { turboWasFast = false; try { host.audio?.flush?.(); } catch { /* audio optional */ } }
         return;
       }
-      const target = covered ? 2.5 : 1;
+      // If the player opens a menu during the still-playing native intro, the
+      // route has to wait for the intro to finish. Speed that catch-up much more
+      // aggressively; it happens behind the HTML screens and is flushed after.
+      const introScenes = ['boot', 'title', 'house', 'campaign', 'briefing'];
+      const introCatchUp = ui.pendingScreen && introScenes.includes(ui.state?.scene);
+      const target = covered ? (introCatchUp ? 8 : 2.5) : 1;
       // Smooth S-curve: ramp up quickly, come back down slightly slower.
       const step = target > turboScale ? 0.30 : 0.22;
       turboScale += (target - turboScale) * step;

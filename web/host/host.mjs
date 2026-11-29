@@ -554,7 +554,7 @@ export class DuneHost {
   }
 
   /** App-driven emulation speed multiplier for UI transition fades only. */
-  setTimeScale(scale) { this.timeScale = Math.max(1, Math.min(4, Number(scale) || 1)); }
+  setTimeScale(scale) { this.timeScale = Math.max(1, Math.min(8, Number(scale) || 1)); }
 
   start({ maxCatchUpSeconds = 0.1 } = {}) {
     if (this.running) return;
