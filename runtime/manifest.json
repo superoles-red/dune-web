@@ -43,7 +43,7 @@
     "dir": "adapters",
     "manifest": "adapters/manifest.json",
     "count": 20,
-    "bytes": 224451,
+    "bytes": 224916,
     "files": [
       {
         "name": "em_web_audio_levels.h",
@@ -67,8 +67,8 @@
       },
       {
         "name": "em_web_campaign.h",
-        "bytes": 59910,
-        "sha256": "d67ad7a0fa7e95e2e0fc967f42482b478a8eb99a48c9ab6726cb6a408ad7cd3c"
+        "bytes": 60375,
+        "sha256": "93ff1ca895c4e2af89d1807baa711d26e102a1224bcaa66c1090733ec82abbad"
       },
       {
         "name": "em_web_frame.h",

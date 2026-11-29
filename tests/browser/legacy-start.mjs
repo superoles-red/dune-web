@@ -82,6 +82,10 @@ try {
     if (await page.locator('#native-yes').count()) break;
     const current = await state();
     if (Number(current.hint) > 0.5) sawHint = true;
+    if (i === 0) {
+      const dbg = await page.evaluate(() => { const ui = window.__DUNE_UI__; const c = ui.state; const h = window.__DUNE_HOST; return { inputReady: c.inputReady, ready: c.sceneReady, presentation: h.presentation, curtain: ui.curtain.debug(), hidden: ui.element.hidden, captures: ui.capturesInput, pending: ui.pendingScreen?.kind ?? null }; });
+      console.log('briefing debug:', JSON.stringify(dbg));
+    }
     await page.mouse.click(640, 400);
     await page.waitForTimeout(650);
   }

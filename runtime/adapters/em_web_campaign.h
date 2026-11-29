@@ -75,6 +75,14 @@ static void em_web_campaign_after_load(CPU*c){
  if(context==1&&em_web_campaign_house(c)>=0&&em_web_campaign_mission(c)){
   s->armed=1;s->played_house=em_web_campaign_house(c);s->played_mission=em_web_campaign_mission(c);s->scene="map";
  }else if(context==2||context==3)s->scene="building";
+ /* A main-menu snapshot has no house/mission. It cannot be re-detected from
+    the idle main-menu PC, so publish it directly as a ready Main screen (the
+    old frontend fixture behaved the same way after load). */
+ else if(em_web_campaign_house(c)<0){
+  s->scene="main";s->presentation_phase="main";s->ready_generation=s->scene_generation;
+  s->ready_render=c->vdp.rendered_frames>0?c->vdp.rendered_frames-1:0;
+  s->main_ready_generation=s->scene_generation;
+ }
 }
 static void em_web_campaign_transition_cancel(CPU*c){
  EmWebCampaign*s=&em_web_campaign;s->transition_kind=s->transition_phase=s->transition_ready=s->transition_covered=0;

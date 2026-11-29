@@ -142,7 +142,7 @@ export class GameInterface {
  closeControls(){return this.front(()=>{const scene=this.controlsOrigin||'options';this.lastNativeKey='';if(this.state.scene===scene){this.showNative(this.state);this.displayed=scene;}else this.requestRoute(scene);});}
  get capturesInput(){return this.state?.battlePresentation&&this.state?.inputReady===false||this.tutorial?.capturesInput||this.dialog?.active||this.curtain.active||this.building.active||!this.element.hidden;}
  get inMission(){return !this.demoMode&&!this.trainingMode&&!!this.activeRun&&this.isReady()&&!!this.state.activeRunArmed;}
- get canAdvanceDialog(){return this.view==='native'&&!this.pendingScreen&&!this.curtain.active&&presentationReady(this.state)&&this.state.inputReady!==false&&!terminal(this.state)&&this.state.inputKind!=='confirm'&&SEQUENCE.has(this.state.scene);}
+ get canAdvanceDialog(){const missionIntro=this.pendingScreen?.kind==='mission';return this.view==='native'&&(missionIntro||(!this.pendingScreen&&!this.curtain.active))&&presentationReady(this.state)&&this.state.inputReady!==false&&!terminal(this.state)&&this.state.inputKind!=='confirm'&&SEQUENCE.has(this.state.scene);}
  uiSound(){this.resumeAudio();if(this.isReady())this.Module._dune_web_ui_sound?.();}
  button(label,action,options={},parent=this.actions){
   const b=document.createElement('button');b.type='button';if(options.id)b.id=options.id;if(options.className)b.className=options.className;b.disabled=!!options.disabled;parent.append(b);

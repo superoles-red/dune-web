@@ -2,18 +2,18 @@
   "format": 1,
   "kind": "dune-runtime-wasm",
   "generated_by": "tools/wasm_runtime/build_runtime.py",
-  "generated_at_utc": "2026-11-29T07:48:18Z",
+  "generated_at_utc": "2026-11-29T09:10:07Z",
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "wasm": {
     "file": "runtime.wasm",
-    "sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
-    "bytes": 902150,
+    "sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
+    "bytes": 902253,
     "deterministic": true,
     "determinism": {
       "deterministic": true,
-      "first_sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
-      "second_sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
+      "first_sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
+      "second_sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
       "note": "Two consecutive wasm-ld links from identical objects."
     }
   },
@@ -1402,7 +1402,7 @@
         "emcc",
         "--version"
       ],
-      "seconds": 0.29,
+      "seconds": 0.31,
       "returncode": 0
     },
     {
@@ -1425,7 +1425,7 @@
         "-o",
         "<build>/obj/runtime.o"
       ],
-      "seconds": 1.84,
+      "seconds": 1.79,
       "returncode": 0
     },
     {
@@ -1440,7 +1440,7 @@
         "-o",
         "<build>/obj/audio.o"
       ],
-      "seconds": 1.33,
+      "seconds": 1.12,
       "returncode": 0
     },
     {
@@ -1467,7 +1467,7 @@
         "-o",
         "<build>/runtime.wasm"
       ],
-      "seconds": 1.42,
+      "seconds": 1.24,
       "returncode": 0
     },
     {
@@ -1486,7 +1486,7 @@
         "-o",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.16,
+      "seconds": 0.14,
       "returncode": 0
     },
     {
@@ -1510,7 +1510,7 @@
         "<build>/stub_game.wasm",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.15,
+      "seconds": 0.13,
       "returncode": 0
     },
     {
@@ -1520,7 +1520,7 @@
         "<build>/dump_abi.mjs",
         "<build>/runtime.wasm"
       ],
-      "seconds": 0.18,
+      "seconds": 0.16,
       "returncode": 0
     },
     {
@@ -1547,7 +1547,7 @@
         "-o",
         "<build>/runtime.determinism-2.wasm"
       ],
-      "seconds": 1.37,
+      "seconds": 1.09,
       "returncode": 0
     }
   ],

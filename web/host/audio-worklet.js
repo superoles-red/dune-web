@@ -21,7 +21,7 @@
  *   {type:'stats', frames, underruns, overflow, queued}
  */
 const RUNTIME_RATE = 48000;
-const RING_FRAMES = 65536; // 1.36 s at 48 kHz
+const RING_FRAMES = 16384; // 0.34 s at 48 kHz (reference bridge keeps ~120-320 ms)
 const PRIME_FRAMES = 4800; // 0.1 s before playback starts
 const REPORT_EVERY_FRAMES = 4800;
 
