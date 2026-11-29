@@ -89,7 +89,8 @@ function mountBootScreen() {
     #byop-report[hidden]{display:none}
     #byop-report textarea{flex:1;width:100%;min-height:0;background:#0b0b10;color:#e8e8f0;border:1px solid #9393b6;padding:10px;font:11px/1.35 monospace;white-space:pre;user-select:text;-webkit-user-select:text}
     #byop-report .byop-report-actions{display:flex;gap:10px;justify-content:center}
-    #byop-report button{padding:12px 20px;background:#9393b6;color:#000;border:2px outset #ddd;font:bold 14px monospace}`;
+    #byop-report button{padding:12px 20px;background:#9393b6;color:#000;border:2px outset #ddd;font:bold 14px monospace}
+    #launch{display:none!important}`;
   document.head.append(style);
   // The legacy launch overlay sits above the canvas with its own "LOADING DUNE /
   // PREPARING GRAPHICS" text; during the slow iPhone build it looks like the
@@ -130,6 +131,7 @@ function mountBootScreen() {
   ui.hint = panel.querySelector('#byop-hint');
   ui.retry = panel.querySelector('#byop-retry');
   ui.phase = panel.querySelector('#byop-phase');
+  if (ui.phase) ui.phase.hidden = true; // one status line only, no duplicate caption
   ui.firstRun = panel.querySelector('#byop-firstrun');
   ui.diag = panel.querySelector('#byop-diag');
   ui.startSaved = panel.querySelector('#byop-start-saved');
@@ -187,13 +189,7 @@ function mountBootScreen() {
     '<button type="button" id="byop-close-report">ЗАКРЫТЬ</button></div>';
   document.body.append(report);
   const reportText = report.querySelector('#byop-report-text');
-  const help = document.createElement('button');
-  help.id = 'byop-help';
-  help.type = 'button';
-  help.textContent = 'i';
-  help.setAttribute('aria-label', 'Диагностика');
-  help.style.cssText = 'position:fixed;z-index:10001;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:30px;height:30px;padding:0;border-radius:15px;background:#191b1dcc;color:#cfcfda;border:1px solid #8b8b84;font:bold 15px monospace;opacity:.75';
-  document.body.append(help);
+  const help = { hidden: true };
   const copyStatus = document.createElement('p');
   copyStatus.className = 'byop-small';
   report.append(copyStatus);
@@ -217,8 +213,12 @@ function mountBootScreen() {
     report.hidden = false;
     help.hidden = true;
   }
-  ui.diag.addEventListener('click', openReport);
-  help.addEventListener('click', openReport);
+  if (new URLSearchParams(location.search).has('diag')) {
+    ui.diag.hidden = false;
+    ui.diag.addEventListener('click', openReport);
+  } else {
+    ui.diag.hidden = true;
+  }
   window.__BYOP_OPEN_REPORT__ = openReport;
   report.querySelector('#byop-close-report').addEventListener('click', () => { report.hidden = true; help.hidden = false; });
   report.querySelector('#byop-force-menu').addEventListener('click', () => {
@@ -241,8 +241,6 @@ function mountBootScreen() {
     }
     copyStatus.textContent = copied ? 'Отчёт скопирован.' : 'Текст выделен — нажмите «Копировать» в меню iOS (или сделайте скриншот).';
   });
-  // ?diag=1 opens the report immediately (also works on a phone).
-  if (new URLSearchParams(location.search).has('diag')) setTimeout(openReport, 800);
 }
 
 function resetUi() {
@@ -435,9 +433,9 @@ async function offerSavedRom() {
   state.savedRom = saved;
   ui.text.textContent = `Найден сохранённый ROM (${saved.name}). Запускаем игру из памяти устройства…`;
   ui.pick.hidden = true;
-  ui.startSaved.hidden = false;
-  ui.change.hidden = false;
-  setTimeout(() => { if (!state.building && !state.host) startSavedRom(); }, 300);
+  ui.startSaved.hidden = true;
+  ui.change.hidden = true;
+  setTimeout(() => { if (!state.building && !state.host) startSavedRom(); }, 0);
   return true;
 }
 
@@ -978,7 +976,6 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (!ui) return;
       const main = ui.state && ui.state.scene === 'main' && ui.state.sceneReady === true;
       if (main) {
-        ui.element.hidden = false;
         window.__BYOP_INTRO_DONE__ = true;
         if (!state.frontendState) {
           try {
@@ -992,8 +989,6 @@ async function startRom(romBytes, name, { saved = false } = {}) {
           } catch (error) { console.warn('[byop] main menu snapshot failed:', error.message); }
         }
         clearInterval(introGate);
-      } else if (ui.view === 'home') {
-        ui.element.hidden = true;
       }
     }, 100);
     // Trace the legacy UI route calls and pointer targets so a phone report can
@@ -1102,6 +1097,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         // The native intro intentionally has no HTML buttons yet.
         if (window.__BYOP_INTRO_DONE__ !== true) return;
         const ui = window.__DUNE_UI__;
+        if (!new URLSearchParams(location.search).has('diag')) return;
         const visible = [...document.querySelectorAll('#scene-ui button, #scene-ui [role="button"], #byop-launch button')].some((element) => {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
