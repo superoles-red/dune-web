@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Stamp cache-busting build ids into the deployed shell (CI / manual deploy).
+"""Stamp deploy-unique URLs/versions into the deployed web artifact.
 
-GitHub Pages serves assets with ``Cache-Control: max-age=600``, so a browser can
-keep an old module for ten minutes after a deploy and mix it with the new
-index.html (exactly the "old cache" failure users hit in a normal, non-incognito
-profile).  This rewrites the entry script/stylesheet URLs in the deploy artifact
-with a content hash, so every deploy produces new URLs.
+GitHub Pages serves assets with ``Cache-Control: max-age=600``. A browser or a
+CDN edge can therefore keep the previous module graph for ten minutes after a
+deploy; the new index then loads a new byop-boot but stale shell/game modules.
+This script rewrites every relative ES-module import with ``?v=<build>`` and
+gives the service worker the same build version so its caches rotate too.
+It is run only in the deploy workflow (and can be run manually for verification).
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 ENTRY = WEB / "index.html"
+SKIP_DIRS = {"vendor", "ui-assets", "language-assets", "icons", "credits", "tutorial-assets", "next", "node_modules", "pyodide", "host"}
+IMPORT_RE = re.compile(r"(\bfrom\s*|\bimport\s*)(['\"])(\.{1,2}/[^'\"?]+\.m?js)(\?[^'\"]*)?(['\"])")
 
 
 def digest(*names: str) -> str:
@@ -28,18 +31,52 @@ def digest(*names: str) -> str:
     return hasher.hexdigest()[:12]
 
 
+def module_files() -> list[Path]:
+    files = [path for path in WEB.glob("*.mjs") if path.name != "recompiler.worker.js"]
+    files.extend(path for path in WEB.glob("*.js") if path.name not in {"sw.js", "recompiler.worker.js"})
+    host = WEB / "host"
+    if host.is_dir():
+        files.extend(host.glob("*.mjs"))
+    return files
+
+
+def stamp_module_graph(build: str) -> int:
+    changed = 0
+    for path in module_files():
+        text = path.read_text(encoding="utf-8")
+        updated, count = IMPORT_RE.subn(
+            lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}?v={build}{m.group(5)}", text
+        )
+        if count:
+            path.write_text(updated, encoding="utf-8")
+            changed += count
+    return changed
+
+
+def stamp_service_worker(build: str) -> None:
+    path = WEB / "sw.js"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r"const VERSION = 'dune-byop-[^']*';", f"const VERSION = 'dune-byop-{build}';", text)
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> int:
     if not ENTRY.is_file():
         print("stamp: web/index.html is missing", file=sys.stderr)
         return 1
     build = digest("byop-boot.mjs", "shell.js", "app.mjs", "game-ui.mjs")
+    imports = stamp_module_graph(build)
+    stamp_service_worker(build)
     html = ENTRY.read_text(encoding="utf-8")
     html = re.sub(r'(src="(?:\./)?byop-boot\.mjs)(\?v=[^"]*)?(")', rf'\1?v={build}\3', html)
     html = re.sub(r'(src="(?:\./)?shell\.js)(\?v=[^"]*)?(")', rf'\1?v={build}\3', html)
+    html = re.sub(r"var CURRENT = '[^']*';", f"var CURRENT = 'dune-byop-{build}';", html)
     if 'name="dune-build"' not in html:
         html = html.replace("<head>", f'<head>\n<meta name="dune-build" content="{build}">', 1)
     ENTRY.write_text(html, encoding="utf-8")
-    print(f"stamp: build {build} -> web/index.html")
+    print(f"stamp: build {build} -> web/index.html ({imports} import URLs, SW version)")
     return 0
 
 
