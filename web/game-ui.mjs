@@ -359,7 +359,7 @@ export class GameInterface {
   this.mainMenu();
  }
  bindDialogTap(){let point=null;this.element.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;point={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};});this.element.addEventListener('pointermove',e=>{if(point&&point.id===e.pointerId&&Math.hypot(e.clientX-point.x,e.clientY-point.y)>8)point.moved=true;});this.element.addEventListener('pointerup',e=>{const tap=point&&point.id===e.pointerId&&!point.moved;point=null;if(tap&&!e.target.closest('button'))this.advanceDialog();});this.element.addEventListener('pointercancel',()=>point=null);}
- advanceDialog(){if(!this.canAdvanceDialog)return false;return this.input(0,this.state.continueMask||16);}
+ advanceDialog(){if(!this.canAdvanceDialog)return false;const value=this.state.continueMask||16;if((this.pendingScreen||this.curtain.active)&&this.Module._dune_web_campaign_input){try{if(this.Module._dune_web_campaign_input(0,value))return true;}catch{/* fall back below */}}return this.input(0,value);}
  syncFrontendPreferences(p,s){
   if(!p.sent||this.updateEpoch<=p.sentAt||!ready(s)||s.inputReady===false)return false;
   const desired=p.preferences||{},same=['music','sound'].every(k=>(desired[k]??1)===(s[k]??1));

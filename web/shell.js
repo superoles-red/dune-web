@@ -312,7 +312,8 @@ function placementFrame(now){
 if(inputCheckMode)import('./input-check.mjs?v=20261113-feedback').then(({mountInputCheck})=>{
  inputCheck=mountInputCheck({canvas,read:()=>({taps:counters.taps,selectRequests:counters.selectRequests,commandRequests:counters.commandRequests,pan:counters.panEvents,inertia:panInertia.active,mode:gestures.mode,lastTap:lastMapTap,lastOrder:latestActions.lastOrder,special:latestActions.special,unitSpecial:latestActions.unitSpecial,bAvailable:latestActions.bAvailable,bKind:latestActions.bKind,orders:orders.snapshot(),selected:{kind:latestActions.selected?.kind||'none',id:latestActions.selected?.id,type:latestActions.selected?.type},ready,capturesInput:!!gameUI?.capturesInput,camera:{map:latestCamera.map,css:[latestCamera.cssWidth,latestCamera.cssHeight],output:[latestCamera.outputWidth,latestCamera.outputHeight],left:latestCamera.left,top:latestCamera.top,scale:latestCamera.scale,queued:latestCamera.queuedClicks}})});
 }).catch(e=>console.warn('Input diagnostic unavailable:',e.message));
-setInterval(pollState,50);if(!qaMode)setInterval(()=>saveGame(true),30000);
+setInterval(pollState,20); // faster route/scene detection for menu transitions
+if(!qaMode)setInterval(()=>saveGame(true),30000);
 bindAppViewport({onResize:({topInset})=>{mapHudTopInset=topInset;resizeGame();}});resizeGame();requestAnimationFrame(placementFrame);
 if(legacyMode){document.getElementById('launch').hidden=false;if(qaMode)import('./qa.mjs');}
 else (async()=>{try{
