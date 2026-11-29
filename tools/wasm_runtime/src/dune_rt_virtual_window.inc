@@ -171,7 +171,7 @@ static unsigned dune_expanded_frame_height = 0;
 static double dune_expanded_output_divisor = 0.0;
 
 EMSCRIPTEN_KEEPALIVE void dune_web_set_expanded_output_divisor(double divisor) {
-    dune_expanded_output_divisor = (divisor > 0.0 && divisor < 1.0) ? divisor : 0.0;
+    dune_expanded_output_divisor = (divisor > 0.0 && divisor <= 4.0) ? divisor : 0.0;
 }
 
 static void dune_expanded_black(uint8_t *dst, size_t pixels) {

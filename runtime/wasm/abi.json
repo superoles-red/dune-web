@@ -89,5 +89,5 @@
   "pointer_bits": 32,
   "rom_bytes": 1048576,
   "runtime_bytes": 902084,
-  "runtime_sha256": "c498fadd1d2e6a8e41f7b9f18c74978a9569c94c9387a7f371282f7659dd7f36"
+  "runtime_sha256": "5d6ba42c347aa12cc59df7ddc5f2fdb5c26885092724ae5c87816fa2b203c951"
 }

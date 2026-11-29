@@ -584,6 +584,11 @@ function attachFacade(Module, host) {
   // Keep the path-A virtual SDL surface in sync with the CSS size the legacy
   // shell reports (the old Emscripten `emscripten_get_element_css_size` did the
   // same); camera/tap adapters then see real CSS pixels.
+  Module._dune_web_zoom = (...args) => {
+    window.__BYOP_ZOOM_AT__ = performance.now();
+    return exports.dune_web_zoom(...args);
+  };
+
   Module._dune_web_resize = (width, height) => {
     if (host.virtualWindow) {
       host.virtualWindow.width = Math.max(1, Math.round(width));
@@ -774,6 +779,26 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         console.log('[byop] expanded frame at device pixels, divisor', 1 / dprForFrame);
       } catch (error) { console.warn('[byop] hidpi frame unavailable:', error.message); }
     }
+    // Frame quality: the native-resolution pixelated frame is the crispest at
+    // zoom 100, but any other zoom level (and the zoom gesture itself) needs the
+    // CSS-resolution smooth frame, otherwise world resampling shows as chunky
+    // pixel blocks. Switch automatically, like the old GPU presentation.
+    const qualityTimer = setInterval(() => {
+      const camera = host.cameraDebug?.();
+      if (!camera) return;
+      const now = performance.now();
+      const interacting = now - (window.__BYOP_ZOOM_AT__ || 0) < 450;
+      const smooth = camera.zoom !== 100 || interacting;
+      const targetDivisor = smooth ? 1.0 : (dprForFrame >= 2 && hidpiRequested ? 1 / dprForFrame : 0.0);
+      const canvas = document.getElementById('canvas');
+      try {
+        host.exports.dune_web_set_expanded_output_divisor?.(targetDivisor);
+      } catch { /* older runtime */ }
+      window.__BYOP_HIDPI__ = targetDivisor;
+      window.__BYOP_FRAME_QUALITY__ = smooth ? 'smooth' : 'pixel';
+      if (canvas) canvas.style.imageRendering = smooth ? 'auto' : 'pixelated';
+    }, 120);
+    window.addEventListener('beforeunload', () => clearInterval(qualityTimer));
     host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
     host.start();
 
