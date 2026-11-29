@@ -171,7 +171,10 @@ static unsigned dune_expanded_frame_height = 0;
 static double dune_expanded_output_divisor = 0.0;
 
 EMSCRIPTEN_KEEPALIVE void dune_web_set_expanded_output_divisor(double divisor) {
-    dune_expanded_output_divisor = (divisor > 0.0 && divisor <= 4.0) ? divisor : 0.0;
+    /* -1 is the old SDL presentation mode: the frame is the world raster itself
+       (output scale = layout.world_scale) and the browser GPU scales it to the
+       physical canvas. 1..4 are explicit CSS/device output scales. */
+    dune_expanded_output_divisor = (divisor < 0.0) ? -1.0 : ((divisor > 0.0 && divisor <= 4.0) ? divisor : 0.0);
 }
 
 static void dune_expanded_black(uint8_t *dst, size_t pixels) {
@@ -342,7 +345,8 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
        pixelated CSS upscale do the enlargement, exactly like the untouched
        building/native screens. Desktop keeps its CSS-resolution frame. */
     double out_scale = 1.0;
-    if (dune_expanded_output_divisor > 0.0) out_scale = dune_expanded_output_divisor;
+    if (dune_expanded_output_divisor < 0.0 && layout.world_scale > 1e-6) out_scale = layout.world_scale;
+    else if (dune_expanded_output_divisor > 0.0) out_scale = dune_expanded_output_divisor;
     else if (layout.ui_scale > 0.0 && layout.ui_scale < 2.0) out_scale = layout.ui_scale;
     int out_w = (int)((double)w / out_scale + 0.5);
     int out_h = (int)((double)h / out_scale + 0.5);

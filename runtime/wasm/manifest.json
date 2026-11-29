@@ -2,18 +2,18 @@
   "format": 1,
   "kind": "dune-runtime-wasm",
   "generated_by": "tools/wasm_runtime/build_runtime.py",
-  "generated_at_utc": "2026-11-29T07:35:32Z",
+  "generated_at_utc": "2026-11-29T07:48:18Z",
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "wasm": {
     "file": "runtime.wasm",
-    "sha256": "5d6ba42c347aa12cc59df7ddc5f2fdb5c26885092724ae5c87816fa2b203c951",
-    "bytes": 902084,
+    "sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
+    "bytes": 902150,
     "deterministic": true,
     "determinism": {
       "deterministic": true,
-      "first_sha256": "5d6ba42c347aa12cc59df7ddc5f2fdb5c26885092724ae5c87816fa2b203c951",
-      "second_sha256": "5d6ba42c347aa12cc59df7ddc5f2fdb5c26885092724ae5c87816fa2b203c951",
+      "first_sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
+      "second_sha256": "aa12db6ed950743ff883c90653f86397b57b226229090bfceffa4341cfb4f5a5",
       "note": "Two consecutive wasm-ld links from identical objects."
     }
   },
@@ -103,7 +103,7 @@
     "abi_fill_sha256": "a576a0cd764c6034c4cdf1e667f1bb92d1ff421f996aba61ab7f149b786d9956",
     "loader_template_sha256": "768047e37a5ed4f977629c62406c8bc7cf6433df04d78a56ce9ba79cf3e80b8a",
     "stub_game_source_sha256": "00df926f2fb4fa70f0092fb4542624e09b8ea66a8dccfd91ebd9d8465c9e29e5",
-    "virtual_window_inc_sha256": "cbe59355e195893983b5ca127c291e219b505c2f30c5cf59335300663f38467c",
+    "virtual_window_inc_sha256": "f445b67fa2aabcee8cb18a2b3951e81dd5dcde6d546630d736fffb16708f1336",
     "abi_spec_sha256": "7424a1faf939a33c72ba77eb9c03978fdf5002e3442cfa6282908ce14d24b159"
   },
   "data_check": {
@@ -1402,7 +1402,7 @@
         "emcc",
         "--version"
       ],
-      "seconds": 0.31,
+      "seconds": 0.29,
       "returncode": 0
     },
     {
@@ -1425,7 +1425,7 @@
         "-o",
         "<build>/obj/runtime.o"
       ],
-      "seconds": 1.76,
+      "seconds": 1.84,
       "returncode": 0
     },
     {
@@ -1440,7 +1440,7 @@
         "-o",
         "<build>/obj/audio.o"
       ],
-      "seconds": 1.17,
+      "seconds": 1.33,
       "returncode": 0
     },
     {
@@ -1467,7 +1467,7 @@
         "-o",
         "<build>/runtime.wasm"
       ],
-      "seconds": 1.36,
+      "seconds": 1.42,
       "returncode": 0
     },
     {
@@ -1486,7 +1486,7 @@
         "-o",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.14,
+      "seconds": 0.16,
       "returncode": 0
     },
     {
@@ -1510,7 +1510,7 @@
         "<build>/stub_game.wasm",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.13,
+      "seconds": 0.15,
       "returncode": 0
     },
     {
@@ -1520,7 +1520,7 @@
         "<build>/dump_abi.mjs",
         "<build>/runtime.wasm"
       ],
-      "seconds": 0.16,
+      "seconds": 0.18,
       "returncode": 0
     },
     {
@@ -1547,7 +1547,7 @@
         "-o",
         "<build>/runtime.determinism-2.wasm"
       ],
-      "seconds": 1.11,
+      "seconds": 1.37,
       "returncode": 0
     }
   ],

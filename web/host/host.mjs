@@ -104,6 +104,7 @@ export class DuneHost {
     this.audio = new DuneAudio({ host: this });
     this.presentation = 'auto';        // 'auto' | 'native' | 'expanded'
     this.expandedIntervalMs = 33;      // expanded overview redraw budget (~30 fps)
+    this.expandedPhysical = false;     // draw the world-raster frame onto a DPR canvas
     this.lastExpandedAt = 0;
     this.lastFrameWidth = 0;
     this.lastFrameHeight = 0;
@@ -635,6 +636,13 @@ export class DuneHost {
   /* --------------------------------------------------------- presentation -- */
 
   /** Presentation policy: 'auto' shows the expanded mission overview on the map. */
+  /** Draw world-raster frames onto a physical-resolution canvas (phone path). */
+  setExpandedPhysical(enabled) {
+    this.expandedPhysical = !!enabled;
+    if (this.metrics) this.metrics.presentation = this.expandedPhysical ? 'physical' : 'css';
+    return this.expandedPhysical;
+  }
+
   setPresentation(mode) {
     if (!['auto', 'native', 'expanded', 'building'].includes(mode)) throw new HostError(`unknown presentation ${mode}`);
     this.presentation = mode;
@@ -896,16 +904,43 @@ export class DuneHost {
   drawExpandedFrame() {
     const frame = this.expandedFrame();
     if (!frame || !this.canvas || !this.ctx) return null;
-    if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
-      this.canvas.width = frame.width;
-      this.canvas.height = frame.height;
-      this.imageData = null;
+    if (this.expandedPhysical && this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0) {
+      // Old SDL presentation: the world raster is uploaded as a texture and the
+      // GPU scales it (nearest) onto the physical-resolution canvas. Do the same
+      // with an offscreen canvas + drawImage; no per-pixel CPU resampling.
+      if (!this.expandedOffscreen) this.expandedOffscreen = document.createElement('canvas');
+      const off = this.expandedOffscreen;
+      if (off.width !== frame.width || off.height !== frame.height) {
+        off.width = frame.width;
+        off.height = frame.height;
+        this.expandedOffscreenData = null;
+      }
+      const offCtx = off.getContext('2d', { alpha: false });
+      if (!this.expandedOffscreenData) this.expandedOffscreenData = offCtx.createImageData(frame.width, frame.height);
+      this.expandedOffscreenData.data.set(frame.rgba);
+      offCtx.putImageData(this.expandedOffscreenData, 0, 0);
+      const dpr = globalThis.devicePixelRatio || 1;
+      const width = Math.round(this.canvas.clientWidth * dpr);
+      const height = Math.round(this.canvas.clientHeight * dpr);
+      if (this.canvas.width !== width || this.canvas.height !== height) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+        this.imageData = null;
+      }
+      this.ctx.imageSmoothingEnabled = false;
+      this.ctx.drawImage(off, 0, 0, frame.width, frame.height, 0, 0, width, height);
+    } else {
+      if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
+        this.canvas.width = frame.width;
+        this.canvas.height = frame.height;
+        this.imageData = null;
+      }
+      if (!this.imageData || this.imageData.width !== frame.width) {
+        this.imageData = this.ctx.createImageData(frame.width, frame.height);
+      }
+      this.imageData.data.set(frame.rgba);
+      this.ctx.putImageData(this.imageData, 0, 0);
     }
-    if (!this.imageData || this.imageData.width !== frame.width) {
-      this.imageData = this.ctx.createImageData(frame.width, frame.height);
-    }
-    this.imageData.data.set(frame.rgba);
-    this.ctx.putImageData(this.imageData, 0, 0);
     // Integer-camera raster + a compositor translate: motion is continuous but
     // sprites are never resampled, so small details do not shimmer.
     const [sx, sy] = this.cameraSubpixel();

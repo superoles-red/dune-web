@@ -765,40 +765,33 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // re-frames the native 320x224 screen (expanded overview on the mission map)
     // like the old SDL presentation did.
     host.setPresentation?.('auto');
-    // SPEC docs/specs/map-presentation.md: the old engine rendered its canvas at
-    // physical (CSS x DPR) resolution; the software expanded map looked greasy
-    // when composed at CSS or native HUD resolution. ?hidpi=1 composes the map
-    // frame in device pixels (crisp, sub-pixel camera pan).
+    // SPEC docs/specs/map-presentation.md: the old engine keeps the canvas at
+    // physical (CSS x DPR) resolution and lets the GPU nearest-scale the world
+    // raster texture. Reproduce that: compose the expanded frame at the world
+    // raster's own resolution (runtime divisor -1), then host.drawExpandedFrame
+    // uploads it to a physical-resolution canvas with drawImage. This is crisp
+    // at every zoom (like the old SDL texture path) and does not resample the
+    // world in software, so it stays fast.
     const dprForFrame = Math.min(globalThis.devicePixelRatio || 1, 3);
+    const canvasForFrame = document.getElementById('canvas');
+    const uiScaleGuess = Math.min((canvasForFrame?.clientWidth || innerWidth || 320) / 320, (canvasForFrame?.clientHeight || innerHeight || 224) / 224);
+    const phoneLike = dprForFrame >= 2 && uiScaleGuess < 2;
     const hidpiRequested = new URLSearchParams(location.search).has('hidpi');
     const hidpiFits = innerWidth * dprForFrame <= 4096 && innerHeight * dprForFrame <= 4096;
     if (hidpiRequested && hidpiFits) {
       try {
         host.exports.dune_web_set_expanded_output_divisor?.(1 / dprForFrame);
+        host.setExpandedPhysical?.(false);
         window.__BYOP_HIDPI__ = 1 / dprForFrame;
-        console.log('[byop] expanded frame at device pixels, divisor', 1 / dprForFrame);
       } catch (error) { console.warn('[byop] hidpi frame unavailable:', error.message); }
-    }
-    // Frame quality: the native-resolution pixelated frame is the crispest at
-    // zoom 100, but any other zoom level (and the zoom gesture itself) needs the
-    // CSS-resolution smooth frame, otherwise world resampling shows as chunky
-    // pixel blocks. Switch automatically, like the old GPU presentation.
-    const qualityTimer = setInterval(() => {
-      const camera = host.cameraDebug?.();
-      if (!camera) return;
-      const now = performance.now();
-      const interacting = now - (window.__BYOP_ZOOM_AT__ || 0) < 450;
-      const smooth = camera.zoom !== 100 || interacting;
-      const targetDivisor = smooth ? 1.0 : (dprForFrame >= 2 && hidpiRequested ? 1 / dprForFrame : 0.0);
-      const canvas = document.getElementById('canvas');
+    } else if (phoneLike) {
       try {
-        host.exports.dune_web_set_expanded_output_divisor?.(targetDivisor);
-      } catch { /* older runtime */ }
-      window.__BYOP_HIDPI__ = targetDivisor;
-      window.__BYOP_FRAME_QUALITY__ = smooth ? 'smooth' : 'pixel';
-      if (canvas) canvas.style.imageRendering = smooth ? 'auto' : 'pixelated';
-    }, 120);
-    window.addEventListener('beforeunload', () => clearInterval(qualityTimer));
+        host.exports.dune_web_set_expanded_output_divisor?.(-1);
+        host.setExpandedPhysical?.(true);
+        window.__BYOP_FRAME_QUALITY__ = 'world-native';
+        window.__BYOP_HIDPI__ = -1;
+      } catch (error) { console.warn('[byop] world-raster frame unavailable:', error.message); }
+    }
     host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
     host.start();
 
