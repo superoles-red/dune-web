@@ -340,7 +340,20 @@ export class GameInterface {
   return this.prepareNative({kind:'frontend',house,preferences,onReady,reject:onFailure},()=>{const payload=this.frontendState();if(!payload)return 0;if(!this.loadPayload(payload,true))throw Error('Не удалось открыть главное меню');return 1;});
  }
  input(action,value){if(!this.isReady()||!ready(this.state)||this.state.inputReady===false||this.pendingScreen||this.curtain.active)return false;this.resumeAudio();const ok=!!this.Module._dune_web_campaign_input?.(action,value);if(ok&&action===5&&value===0&&STORY.has(this.state.scene)&&this.state.choiceLabels?.[0]==='PROCEED'){const b=this.hero?.getBoundingClientRect?.();if(b){this.artLock={x:b.left,y:b.top,w:b.width,h:b.height};this.applyArtLock(this.state,true);}}return ok;}
- async restartMission(){if(this.trainingMode&&this.tutorial?.active){this.tutorial.setSuspended?.(false);return this.tutorial.startPractice();}return this.prepareNative({kind:'confirm'},()=>this.Module._dune_web_campaign_input?.(1,6));}
+ async restartMission(){
+  if(this.trainingMode&&this.tutorial?.active){this.tutorial.setSuspended?.(false);return this.tutorial.startPractice();}
+  const s=this.state||{};
+  const house=validHouse(s.activeRunHouse)?s.activeRunHouse:validHouse(this.activeRun?.house)?this.activeRun.house:validHouse(this.selectedHouse)?this.selectedHouse:validHouse(s.houseId)?s.houseId:0;
+  const mission=validMission(s.activeRunMission)?s.activeRunMission:validMission(this.activeRun?.mission)?this.activeRun.mission:validMission(s.mission)?s.mission:1;
+  if(!this.demoMode&&!this.trainingMode&&validHouse(house)&&validMission(mission)){
+   const name=this.missionName(house,mission);
+   const lines=[HOUSE_NAMES[house]+' - MISSION '+mission,...(/^MISSION\s*\d+$/i.test(name)?[]:[name]),'','ТЕКУЩАЯ МИССИЯ БУДЕТ НАЧАТА ЗАНОВО.'];
+   if(!await this.dialog.ask({title:'RESTART MISSION?',lines,confirm:'RESTART'}))return;
+   this.fromConfirmation=true;
+   return this.startMission(house,mission);
+  }
+  return this.prepareNative({kind:'confirm'},()=>this.Module._dune_web_campaign_input?.(1,6));
+ }
  back(){
   if(this.fileImportInProgress)return;
   if(this.dialog?.active){this.dialog.close(false);return;}
