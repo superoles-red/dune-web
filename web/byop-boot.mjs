@@ -85,6 +85,11 @@ function mountBootScreen() {
     #byop-text.error{color:#ff9a9a}
     #byop-phase{color:#9adf9a}
     #byop-diag{margin-top:4px;padding:7px 14px;background:#191b1d;color:#c8c8d8;border:1px solid #8b8b84;font:12px monospace}
+    /* Minimal boot surface: only the art and the progress bar are visible.
+       Explanations/statuses stay in the DOM for errors and ?diag=1. */
+    #byop-launch #byop-text,#byop-launch #byop-hint,#byop-launch #byop-firstrun,#byop-launch #byop-phase,#byop-launch #byop-install{display:none!important}
+    #byop-launch #byop-text.error{display:block!important;margin-top:8px}
+    #byop-launch #byop-retry{margin-top:8px}
     #byop-report{position:fixed;inset:0;z-index:10002;background:#000f;color:#fff;display:flex;flex-direction:column;gap:10px;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));font:11px/1.4 monospace}
     #byop-report[hidden]{display:none}
     #byop-report textarea{flex:1;width:100%;min-height:0;background:#0b0b10;color:#e8e8f0;border:1px solid #9393b6;padding:10px;font:11px/1.35 monospace;white-space:pre;user-select:text;-webkit-user-select:text}
@@ -257,10 +262,9 @@ function resetUi() {
   ui.progress.hidden = true;
   ui.retry.hidden = true;
   ui.pick.hidden = false;
-  ui.hint.hidden = false;
+  ui.hint.hidden = true;
   ui.text.classList.remove('error');
-  ui.text.textContent = 'Выберите ROM Sega Genesis (USA) — игра соберётся из него в этом браузере.';
-  ui.hint.textContent = 'ROM не отправляется на сервер: сборка идёт на устройстве.';
+  ui.text.textContent = '';
   setStatus('idle');
 }
 
@@ -440,7 +444,7 @@ async function offerSavedRom() {
   const saved = await readSavedRom();
   if (!saved) { resetUi(); return false; }
   state.savedRom = saved;
-  ui.text.textContent = `Найден сохранённый ROM (${saved.name}). Запускаем игру из памяти устройства…`;
+  ui.text.textContent = '';
   ui.pick.hidden = true;
   ui.startSaved.hidden = true;
   ui.change.hidden = true;
