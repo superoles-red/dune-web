@@ -1,6 +1,6 @@
 // Presentation timing only. Readiness always comes from completed native frames.
 export class ScreenTransition {
- constructor(art){this.art=art;this.version=0;this.active=false;this.revealing=false;this.opaque=false;this.loading=false;this.started=0;this.covered=Promise.resolve();this.element=document.createElement('div');this.element.id='screen-transition';this.element.hidden=true;this.element.setAttribute('aria-hidden','true');this.canvas=document.createElement('canvas');this.element.append(this.canvas);document.body.append(this.element);}
+ constructor(art){this.art=art;this.version=0;this.active=false;this.revealing=false;this.opaque=false;this.loading=false;this.started=0;this.covered=Promise.resolve();this.timeScale=0.5;this.element=document.createElement('div');this.element.id='screen-transition';this.element.hidden=true;this.element.setAttribute('aria-hidden','true');this.canvas=document.createElement('canvas');this.element.append(this.canvas);document.body.append(this.element);}
  cover({instant=false,loading=false,from=0,duration=240}={}){
   // A frontend panel can hand its already covered screen to a native route.
   // Reusing completed opacity avoids a second artificial wait; destination

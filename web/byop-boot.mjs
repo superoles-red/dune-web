@@ -137,6 +137,15 @@ function mountBootScreen() {
   ui.startSaved = panel.querySelector('#byop-start-saved');
   ui.change = panel.querySelector('#byop-change');
   ui.install = panel.querySelector('#byop-install');
+  // Do not show the ROM picker while the saved-ROM lookup is in flight; the
+  // panel starts in a neutral loading state and only reveals the picker when
+  // there is no remembered ROM (otherwise a second window flashed briefly).
+  ui.pick.hidden = true;
+  ui.startSaved.hidden = true;
+  ui.change.hidden = true;
+  ui.progress.hidden = false;
+  ui.progress.classList.add('byop-indeterminate');
+  ui.text.textContent = 'Проверяем сохранённый ROM на устройстве…';
 
   ui.input.addEventListener('change', () => {
     const file = ui.input.files?.[0];
@@ -429,7 +438,7 @@ async function readSavedRom() {
 
 async function offerSavedRom() {
   const saved = await readSavedRom();
-  if (!saved) return false;
+  if (!saved) { resetUi(); return false; }
   state.savedRom = saved;
   ui.text.textContent = `Найден сохранённый ROM (${saved.name}). Запускаем игру из памяти устройства…`;
   ui.pick.hidden = true;
@@ -1136,6 +1145,8 @@ window.__BYOP_BOOT__ = { state, chooseRom };
 if (typeof window.__BYOP_STATUS__ === 'undefined') setStatus('idle');
 // A previously validated ROM stays on this device, so a reload should not ask
 // for the file again; ?rom=pick forces the picker (e.g. to switch dumps).
-if (new URLSearchParams(location.search).get('rom') !== 'pick') {
-  offerSavedRom().catch((error) => console.warn('[byop] saved ROM unavailable:', error.message));
+if (new URLSearchParams(location.search).get('rom') === 'pick') {
+  resetUi();
+} else {
+  offerSavedRom().catch((error) => { console.warn('[byop] saved ROM unavailable:', error.message); resetUi(); });
 }
