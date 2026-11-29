@@ -928,7 +928,17 @@ export class DuneHost {
         this.imageData = null;
       }
       this.ctx.imageSmoothingEnabled = false;
-      this.ctx.drawImage(off, 0, 0, frame.width, frame.height, 0, 0, width, height);
+      // Apply the fractional camera remainder as a draw offset in physical pixels
+      // instead of a CSS transform: iOS keeps recompositing a fractionally
+      // transformed canvas while a finger rests on it, which looked like shaking.
+      const [sx, sy] = this.cameraSubpixel();
+      const drawScale = width / frame.width;
+      // One physical pixel of overscan on every side so a fractional offset
+      // never exposes a black seam at the canvas edges.
+      this.ctx.drawImage(off, 0, 0, frame.width, frame.height,
+                         -1 - sx * drawScale, -1 - sy * drawScale, width + 2, height + 2);
+      this.canvas.style.transform = '';
+      return { width: frame.width, height: frame.height };
     } else {
       if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
         this.canvas.width = frame.width;
