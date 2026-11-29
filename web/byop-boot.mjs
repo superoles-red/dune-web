@@ -1057,20 +1057,37 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // Native menu fades (options, pause, building, briefing) are rendered by the
     // game itself; run emulation a bit faster only while a legacy transition is
     // actually covering/awaiting a native scene, then return to real time.
-    let transitionBoosted = false;
+    let turboScale = 1;
+    let turboWasFast = false;
     const transitionTurbo = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host.setTimeScale) return;
-      const active = !!(ui.busy || ui.pendingScreen || ui.curtain?.active || ui.building?.transitioning || ui.building?.holdFrame);
-      const scale = active ? 2.5 : 1;
-      host.setTimeScale(scale);
-      if (transitionBoosted && scale === 1) {
-        transitionBoosted = false;
-        try { host.audio?.flush?.(); } catch { /* audio optional */ }
-      } else if (scale > 1) {
-        transitionBoosted = true;
+      // Boost only while the transition still hides the game. As soon as the
+      // reveal starts, glide back to real time; the fade masks the tail so the
+      // player never sees units sped up (pause -> resume regression).
+      const covered = !!(ui.busy || ui.pendingScreen || ui.building?.transitioning || ui.building?.holdFrame
+        || (ui.curtain?.active && !ui.curtain?.revealing));
+      if (!covered && ui.curtain?.revealing) {
+        // The fade is already uncovering the game: drop straight to real time
+        // so the player never sees units move at turbo speed after a resume.
+        turboScale = 1;
+        host.setTimeScale(1);
+        if (turboWasFast) { turboWasFast = false; try { host.audio?.flush?.(); } catch { /* audio optional */ } }
+        return;
       }
-    }, 60);
+      const target = covered ? 2.5 : 1;
+      // Smooth S-curve: ramp up quickly, come back down slightly slower.
+      const step = target > turboScale ? 0.30 : 0.22;
+      turboScale += (target - turboScale) * step;
+      if (Math.abs(target - turboScale) < 0.03) turboScale = target;
+      host.setTimeScale(turboScale);
+      if (turboWasFast && turboScale === 1) {
+        turboWasFast = false;
+        try { host.audio?.flush?.(); } catch { /* audio optional */ }
+      } else if (turboScale > 1) {
+        turboWasFast = true;
+      }
+    }, 50);
     window.addEventListener('beforeunload', () => clearInterval(transitionTurbo));
     // Never leave the black transition curtain covering a stuck native route
     // (e.g. a poll that never matches because the scene is 'unknown').
