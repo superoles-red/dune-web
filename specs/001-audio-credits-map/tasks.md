@@ -25,4 +25,4 @@
 
 - [x] T011 Fresh-profile `LEGACY-START OK`; live Pages `LEGACY-START OK`.
 - [x] T012 Capture evidence screenshots in `test-results/parity/`.
-- [ ] T013 Rebuild runtime after final camera change, refresh game reference, rerun CI/deploy.
+- [x] T013 Rebuild runtime after final camera change, refresh game reference, rerun CI/deploy.
