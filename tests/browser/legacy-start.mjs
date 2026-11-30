@@ -139,6 +139,28 @@ try {
       const cam = await page.evaluate(() => window.__DUNE_HOST.cameraDebug());
       console.log('MAP_PROBE cam after ' + steps + ':', JSON.stringify({ cx: cam.cameraX, cy: cam.cameraY, left: cam.left, top: cam.top, zoom: cam.zoom, w: cam.worldWidth, h: cam.worldHeight }));
       await shot('start-06-edge-' + steps + '.png');
+      if (steps === 1) {
+        let edgeUnit = null, edgeGround = null;
+        for (let y = 100; y < 660 && !(edgeUnit && edgeGround); y += 24) {
+          for (let x = 100; x < 1100; x += 24) {
+            const t = await targetAt(x, y);
+            if (!t || t.context !== 1) continue;
+            if (!edgeUnit && t.target?.own && t.target.kind === 'unit') edgeUnit = { x, y };
+            if (!edgeGround && t.target?.kind === 'none' && t.tile > 0) edgeGround = { x, y };
+            if (edgeUnit && edgeGround) break;
+          }
+        }
+        if (edgeUnit && edgeGround) {
+          await page.mouse.click(edgeUnit.x, edgeUnit.y); await page.waitForTimeout(800);
+          const t0 = Date.now();
+          await page.mouse.click(edgeGround.x, edgeGround.y, { button: 'right' });
+          let edgeOrder = null;
+          for (let i = 0; i < 150; i += 1) { await page.waitForTimeout(20); const a = await page.evaluate(() => JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_actions_debug()))); if (a.lastOrder?.seq > 0) { edgeOrder = a.lastOrder; break; } }
+          console.log('MAP_PROBE edge order:', JSON.stringify({ edgeUnit, edgeGround, ms: Date.now() - t0, order: edgeOrder }));
+        } else {
+          console.log('MAP_PROBE edge order: no points', JSON.stringify({ edgeUnit, edgeGround }));
+        }
+      }
     }
   }
 

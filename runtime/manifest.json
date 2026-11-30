@@ -43,7 +43,7 @@
     "dir": "adapters",
     "manifest": "adapters/manifest.json",
     "count": 20,
-    "bytes": 225356,
+    "bytes": 224916,
     "files": [
       {
         "name": "em_web_audio_levels.h",
@@ -62,8 +62,8 @@
       },
       {
         "name": "em_web_camera.h",
-        "bytes": 15446,
-        "sha256": "1eb3ef4c6125b5d16e7eeedf276b248ad827500eb76f5dbc2f09f8100a940421"
+        "bytes": 15006,
+        "sha256": "137d6f2a272c99e0a35e7faf294a041337096eaafd972bcc057753f10e6cedf0"
       },
       {
         "name": "em_web_campaign.h",

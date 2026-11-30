@@ -53,9 +53,10 @@ export class OrderFeedback {
  aimAt(x,y){if(![x,y].every(Number.isFinite))return;this.lastPointer={x,y};if(this.special?.armed){this.specialPoint={x,y};this.specialDragging=false;}}
  panAim(){if(this.special?.armed){this.specialDragging=true;this.specialPoint=null;}}
  releaseAim(x,y){this.specialDragging=false;if([x,y].every(Number.isFinite))this.aimAt(x,y);}
- clear({reset=false}={}){this.targetPreview=null;this.current=null;this.special=null;this.specialPoint=null;this.specialDragging=false;this.lastPulse=0;this.lastProjection=null;this.image.hidden=true;this.specialImage.hidden=true;this.element.hidden=true;if(reset){this.lastSequence=0;this.lastPointer=null;}}
+ clear({reset=false}={}){this.targetPreview=null;this.current=null;this.special=null;this.specialPoint=null;this.specialDragging=false;this.lastPulse=0;this.lastProjection=null;this.image.hidden=true;this.specialImage.hidden=true;if(this.fallback)this.fallback.style.display='none';this.element.hidden=true;if(reset){this.lastSequence=0;this.lastPointer=null;}}
  render(now,camera,{blocked=false}={}){
   if(blocked||!camera?.map){this.clear();return;}
+  if(this.fallback)this.fallback.style.display='none';
   const attack=this.assets.attack,fixed=this.pointerKind!=='mouse',r=this.canvas.getBoundingClientRect(),worldProjection=this.targetPreview?projectOrderFeedback(this.targetPreview,camera,r,0,0):null,point=this.anchoredSpecial?(worldProjection?{x:worldProjection.x-r.left,y:worldProjection.y-r.top}:null):fixed?(r.width>0&&r.height>0?{x:r.width/2,y:r.height/2}:null):this.specialPoint;
   // A touch/pen has no permanent hovering cursor. This screen-centred marker
   // only announces the armed original Palace; the native tap still supplies
@@ -64,9 +65,13 @@ export class OrderFeedback {
   this.element.hidden=this.specialImage.hidden;this.image.hidden=true;
   // While choosing a destination the original move reticle must be visible at
   // the projected target (the old build showed a square/crosshair cursor).
-  if(!this.current&&this.targetPreview&&this.ready&&this.manifest){
-   const preview=projectOrderFeedback(this.targetPreview,camera,r,this.manifest.width||26,this.manifest.height||26);
-   if(preview){this.image.src=this.manifest.url;Object.assign(this.image.style,{left:preview.x+'px',top:preview.y+'px',width:preview.width+'px',height:preview.height+'px',opacity:'.85'});this.element.hidden=false;this.image.hidden=false;}
+  if(!this.current&&this.targetPreview){
+   const preview=projectOrderFeedback(this.targetPreview,camera,r,this.manifest?.width||26,this.manifest?.height||26);
+   if(preview){
+    if(this.ready&&this.manifest){this.image.src=this.manifest.url;Object.assign(this.image.style,{left:preview.x+'px',top:preview.y+'px',width:preview.width+'px',height:preview.height+'px',opacity:'.85'});this.image.hidden=false;}
+    else{Object.assign(this.fallback.style,{display:'block',left:preview.x+'px',top:preview.y+'px',width:preview.width+'px',height:preview.height+'px'});}
+    this.element.hidden=false;
+   }
   }
   if(!this.current)return;
   // RAF timestamps describe the beginning of a frame. A native-order poll can
@@ -75,7 +80,13 @@ export class OrderFeedback {
   const elapsed=now-this.current.start;if(elapsed<0)return;
   if(elapsed>=ORDER_FEEDBACK_DURATION){this.current=null;this.lastPulse=0;this.lastProjection=null;return;}
   const asset=this.current.kind==='special'?this.assets.attack:this.assets[this.current.kind]||(this.current.kind==='move'?this.manifest:null),pulse=orderFeedbackPulse(elapsed),rect=this.canvas.getBoundingClientRect(),p=projectOrderFeedback(this.current,camera,rect,asset?.width||26,asset?.height||26);
-  if(!this.ready||!asset||!p||!pulse)return;
+  if(!p||!pulse)return;
+  if((!this.ready||!asset)&&this.current.kind!=='special'){
+   Object.assign(this.fallback.style,{display:'block',left:p.x+'px',top:p.y+'px',width:p.width+'px',height:p.height+'px'});
+   this.element.hidden=false;return;
+  }
+  if(!this.ready||!asset)return;
+  this.fallback.style.display='none';
   if(this.current.kind==='special'){const size=Math.max(128,Math.min(256,Math.min(rect.width,rect.height)*.44)),cx=p.x+p.width/2,cy=p.y+p.height/2;p.x=cx-size/2;p.y=cy-size/2;p.width=p.height=size;}
   if(this.lastPulse!==pulse){this.lastPulse=pulse;this.displayedPulses++;}
   if(asset.url)this.image.src=asset.url;Object.assign(this.image.style,{left:p.x+'px',top:p.y+'px',width:p.width+'px',height:p.height+'px'});this.lastProjection=p;this.element.hidden=false;this.image.hidden=false;

@@ -39,14 +39,6 @@ static void em_camera_bounds(double native_min,double native_max,int native_size
     *low=native_min+half-native_size/2;
     *high=native_max+native_size/2-(world_size-half);
     if(*low>*high)*low=*high=(*low+*high)*0.5;
-    /* Mission-map overscan: let the camera pan past the white map border into
-       the black surround (Warcraft-2 style), so units in the edge row are not
-       trapped under the HUD and can be picked comfortably. Presentation only;
-       the native camera/simulation bounds stay untouched. */
-    if(native_size>0) {
-        double overscan=native_size*0.2; /* ~1.5-2 tiles at 320x224 */
-        *low-=overscan;*high+=overscan;
-    }
 }
 
 #ifndef EM_WEB_CAMERA_ONLY
