@@ -288,8 +288,6 @@ function pollState(){
    document.getElementById('gesture-state').textContent=JSON.stringify({mode:lastGesture,...counters,inertia:panInertia.debug(),nativeCameraHeld:inertialCameraHeld,orderFeedback:orderFeedback.debug()});
   }
   gameUI?.update(campaign,camera,building);
-  const framed=!!ready&&!!camera.map&&gameUI?.displayed==='map'&&!gameUI?.capturesInput&&gameUI?.view==='native';
-  if(framed!==lastMapFrame){lastMapFrame=framed;document.body.classList.toggle('map-framed',framed);resizeGame();}
   if(gameUI?.capturesInput)orders.cancel();if(gameUI?.capturesInput||!camera.map)stopPanMotion();
   if(!legacyMode)syncTargetMode(camera,campaign);
   if(!legacyMode)orderFeedback.observe(latestActions,{blocked:!ready||!!gameUI?.capturesInput});
