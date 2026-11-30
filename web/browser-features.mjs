@@ -142,6 +142,7 @@ export class BrowserFeatures {
   });
  }
  openSource(){this.win.open(SOURCE_URL,'_blank','noopener,noreferrer');}
+ openSupport(url=SOURCE_URL){this.win.open(url,'_blank','noopener,noreferrer');}
 }
 
 // The install screen and game share one prompt and one set of worker listeners.

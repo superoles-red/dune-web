@@ -1,13 +1,13 @@
 // Display-only acknowledgement of the original contextual-A commit. The native
 // action register classifies commands; JavaScript never guesses from ownership.
-export const ORDER_FEEDBACK_DURATION=280;
+export const ORDER_FEEDBACK_DURATION=620;
 const pointerKind=kind=>['mouse','touch','pen'].includes(kind)?kind:null;
 export function initialFeedbackPointerKind(){
  try{return globalThis.matchMedia?.('(pointer: coarse)').matches?'touch':'mouse';}catch{return 'mouse';}
 }
 export function orderFeedbackPulse(elapsed){
  if(!Number.isFinite(elapsed)||elapsed<0||elapsed>=ORDER_FEEDBACK_DURATION)return 0;
- return elapsed<100?1:elapsed<180?0:2;
+ return elapsed<240?1:elapsed<300?0:2;
 }
 export function projectOrderFeedback(world,camera,rect,width=26,height=26){
  if(!world||!camera?.map||!rect||![world.x,world.y,camera.left,camera.top,camera.scale,camera.scaleY,rect.left,rect.top,rect.width,rect.height].every(Number.isFinite)||camera.scale<=0||camera.scaleY<=0)return null;

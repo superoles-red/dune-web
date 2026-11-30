@@ -40,7 +40,8 @@ export class GameInterface {
   this.message=document.createElement('div');this.message.className='scene-message';this.message.setAttribute('role','article');this.textCanvas=document.createElement('canvas');this.textCanvas.className='scene-text';this.textCanvas.setAttribute('aria-hidden','true');this.message.append(this.textCanvas);
   this.actions=document.createElement('div');this.actions.className='scene-actions';this.footer=document.createElement('nav');this.footer.className='scene-footer';this.footer.setAttribute('aria-label','Навигация');this.shell.append(head,this.hero,this.message,this.actions,this.footer);this.element.append(this.backdrop,this.shell);document.body.append(this.element);
   this.homeSupportButton=document.createElement('button');this.homeSupportButton.id='home-support';this.homeSupportButton.type='button';this.homeSupportButton.disabled=true;
-  document.body.append(this.homeSupportButton);this.art.decorate(this.homeSupportButton,'SUPPORT',{disabled:true});
+  document.body.append(this.homeSupportButton);this.art.decorate(this.homeSupportButton,'SUPPORT',{disabled:false});
+  this.homeSupportButton.disabled=false;this.homeSupportButton.addEventListener('click',()=>this.openSupport());
   dragScroll(this.actions);dragScroll(this.message);this.bindDialogTap();
   this.observer=new ResizeObserver(()=>{this.paintKey='';this.heroPaintKey='';if(this.hero)this.hero.style.cssText='';this.element.dataset.artLocked='false';this.drawCaption();this.drawMessage();this.resizeLockedArt();});this.observer.observe(this.element);this.observer.observe(this.message);this.removeLanguageListener=this.art.language?.onChange(()=>this.languageChanged());this.removePlatformListener=platform?.subscribe(()=>this.refreshPlatform());this.showHome();
  }
@@ -74,6 +75,8 @@ export class GameInterface {
   this.downloadButton=this.button('DOWNLOAD SAVE',()=>this.exportFile(),{id:'download-save',disabled:true}).button;
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
   this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
+  this.button(this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS',()=>this.openCredits(),{id:'open-credits'});
+  this.button('SUPPORT',()=>this.openSupport(),{id:'open-support-platform'});
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
   this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
  }
@@ -495,6 +498,15 @@ export class GameInterface {
   if(level>0&&(this.state[kind]===0||this.state[kind]===false))this.input(2,row);
   this.refreshAudioLabels();this.uiSound();return true;
  }
+ async openSupport(){
+  const ru=!!this.art.language?.russian;
+  const repo='https://github.com/superoles-red/dune-web';
+  const title=ru?'ПОДДЕРЖАТЬ ПРОЕКТ?':'SUPPORT THE PROJECT?';
+  const lines=ru
+   ?['Спасибо, что играете!','Поддержать можно бесплатно: поставить звезду на GitHub, рассказать о проекте или сообщить о проблеме.','Открыть страницу проекта?']
+   :['Thank you for playing!','You can support it for free: star the project on GitHub, share it, or report an issue.','Open the project page?'];
+  if(await this.dialog.ask({title,lines,confirm:ru?'ОТКРЫТЬ':'OPEN'})) this.platform?.openSupport?.(repo);
+ }
  creditsText(){
   const ru=!!this.art.language?.russian;
   return ru?{
@@ -558,12 +570,12 @@ export class GameInterface {
     for(const row of [0,1]){const v=this.button('',()=>this.cycleAudio(row),{...opts,id:'option-'+row});this.optionViews.set(row,v.view);}
     this.button('LANGUAGES',()=>this.openLanguages(),{...opts,id:'open-languages',feedback:true});
     this.button('HOW TO PLAY?',()=>this.openControls(),{...opts,id:'open-controls',feedback:true});
-    this.button('CREDITS',()=>this.openCredits(),{...opts,id:'open-credits'});
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
-    if(scene==='options'&&!s.optionsInGame&&this.platform){
-     this.supportButton=this.button('SUPPORT',null,{id:'open-support',disabled:true},this.shell).button;
+    if(this.platform&&scene!=='pause'){
+     this.supportButton=this.button('SUPPORT',()=>this.openSupport(),{...opts,id:'open-support'},this.shell).button;
     }
     if(scene==='pause'){this.button('RESTART',()=>this.restartMission(),{...opts,id:'restart-mission',ariaLabel:'Начать текущую миссию заново'});this.button('MAIN MENU',()=>this.confirmMainMenu(),{...opts,id:'main-menu',ariaLabel:'Главное меню'});}
+    if(scene==='pause')this.button('SUPPORT',()=>this.openSupport(),{...opts,id:'open-support-pause'});
     this.backButton(()=>scene==='pause'?this.requestRoute('map'):this.mainMenu(),{feedback:true,disabled:pending});
     // Browser capabilities change through their own events, not native polls.
     // Refresh once for the newly built options, leaving sound labels live.

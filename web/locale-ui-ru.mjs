@@ -37,7 +37,7 @@ export const UI_RU={
  'LANGUAGES':'ЯЗЫКИ','LANGUAGE':'ЯЗЫК','TUTORIAL':'СПРАВОЧНИК','BACK':'НАЗАД',
  'CONTROLS':'УПРАВЛЕНИЕ','TOUCH SCREEN':'СЕНСОР','MOUSE':'МЫШЬ',
  'HOW TO PLAY?':'КАК ИГРАТЬ?',
- 'SUPPORT':'ПОДДЕРЖАТЬ','CREDITS':'БЛАГОДАРНОСТИ',
+ 'SUPPORT':'ПОДДЕРЖАТЬ',
  'SINGLE TAP':'ОДНО КАСАНИЕ','DOUBLE TAP':'ДВА КАСАНИЯ','DRAG':'ПЕРЕТАСКИВАНИЕ','PINCH':'ДВА ПАЛЬЦА',
  'LEFT CLICK':'ЛЕВАЯ КНОПКА','RIGHT CLICK':'ПРАВАЯ КНОПКА','LEFT DRAG':'ТЯНИТЕ ЛЕВОЙ КНОПКОЙ','WHEEL OR TRACKPAD':'КОЛЕСО ИЛИ ТРЕКПАД',
  'SELECT. EMPTY GROUND CLEARS.':'ВЫБОР. НА ПУСТОМ МЕСТЕ: СБРОС.',

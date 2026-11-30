@@ -106,6 +106,42 @@ try {
   if (final.scene !== 'map') note('final scene is ' + final.scene);
   if (!final.audio?.enabled || final.audio?.state !== 'running') note('audio context is not running after the start clicks');
 
+
+  if (process.env.MAP_PROBE) {
+    const targetAt = (x, y) => page.evaluate(([x, y]) => { try { return JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_target_screen(x, y))); } catch { return null; } }, [x, y]);
+    let unit = null, ground = null;
+    for (let y = 80; y < 700 && !(unit && ground); y += 24) {
+      for (let x = 80; x < 1200; x += 24) {
+        const t = await targetAt(x, y);
+        if (!t || t.context !== 1) continue;
+        if (!unit && t.target?.own && t.target.kind === 'unit') unit = { x, y };
+        if (!ground && t.target?.kind === 'none' && t.tile > 0 && x > 180 && y > 160) ground = { x, y };
+        if (unit && ground) break;
+      }
+    }
+    if (unit && ground) {
+      await page.mouse.click(unit.x, unit.y); await page.waitForTimeout(900);
+      const selected = await page.evaluate(() => JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_actions_debug())).selected);
+      await page.mouse.click(ground.x, ground.y, { button: 'right' }); await page.waitForTimeout(60);
+      const order = await page.evaluate(() => JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_actions_debug())).lastOrder);
+      const reticle = await page.evaluate(() => { const fb = window.__DUNE_ORDER_FEEDBACK__; const i = fb?.image; return { elementHidden: !!document.getElementById('order-feedback')?.hidden, imageHidden: !!i?.hidden, w: Math.round(i?.getBoundingClientRect().width || 0) }; });
+      console.log('MAP_PROBE order:', JSON.stringify({ unit, ground, selected: selected?.kind, order: order?.kind, reticle }));
+      await shot('start-05-order-reticle.png');
+    } else {
+      console.log('MAP_PROBE order: no unit/ground found', JSON.stringify({ unit, ground }));
+    }
+    const free = await page.evaluate(() => { for (let y = 140; y < 680; y += 40) for (let x = 100; x < 1100; x += 40) if (window.Module._dune_web_gesture_query(x, y) === 1) return [x, y]; return [640, 400]; });
+    for (const steps of [1, 2, 4]) {
+      while (true) {
+        await page.mouse.move(free[0], free[1]); await page.mouse.down(); await page.mouse.move(free[0] - 520, free[1] - 320, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(180);
+        break;
+      }
+      const cam = await page.evaluate(() => window.__DUNE_HOST.cameraDebug());
+      console.log('MAP_PROBE cam after ' + steps + ':', JSON.stringify({ cx: cam.cameraX, cy: cam.cameraY, left: cam.left, top: cam.top, zoom: cam.zoom, w: cam.worldWidth, h: cam.worldHeight }));
+      await shot('start-06-edge-' + steps + '.png');
+    }
+  }
+
   // Old-save continuity: F5 writes the original localStorage slot; a full page
   // reload (ROM restored from OPFS, core from OPFS) must offer CONTINUE and
   // restore the same armed mission.

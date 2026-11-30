@@ -88,7 +88,7 @@ ADAPTER_SHA256 = {
     "em_web_audio_levels.h": "e38d64773f0ddd88d10a14976633ce0d563d11448fd7da1fcb2175bff4b4ad92",
     "em_web_audio_levels_cpp.h": "6d84efa466eaa4dfc485596c245050beb8f194b1bd516c5e280e1e4933bdd472",
     "em_web_building_ui.h": "75a225de14d65df73a1ffd6a91f336573e249a4dba86b4f0a871003f370a9819",
-    "em_web_camera.h": "37ca92549623f22589b9373a5aa9444686cf310c744cc0a2bc1bbd38d1932507",
+    "em_web_camera.h": "1eb3ef4c6125b5d16e7eeedf276b248ad827500eb76f5dbc2f09f8100a940421",
     "em_web_campaign.h": "93ff1ca895c4e2af89d1807baa711d26e102a1224bcaa66c1090733ec82abbad",
     "em_web_frame.h": "78f8e0eb045edce055cdf485ac897110cf5dda88ab90e0430185f1308356ca13",
     "em_web_host.h": "4ac07518b0ac14d8eed343c2eae2e9d29dad8de4b1d7e26579edcc6e1ffca23e",

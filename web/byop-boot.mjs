@@ -951,28 +951,47 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // iOS only allows the first AudioContext resume inside a gesture. The build
     // can take minutes, so the original activation is gone by then; retry on
     // every gesture until the audio pipeline is actually enabled.
+    let audioGestureBusy = false;
     const resumeAudioOnGesture = () => {
-      if (host.audio?.enabled) {
-        // Enabled but suspended is the common iOS case: the build outlived the
-        // activation and the context stayed suspended. Keep resuming on gestures.
-        try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ }
-        if (host.audio.context?.state === 'running') {
-          window.removeEventListener('pointerdown', resumeAudioOnGesture, true);
-          window.removeEventListener('keydown', resumeAudioOnGesture, true);
-        }
+      if (audioGestureBusy) return;
+      const levels = savedAudioLevels();
+      const tryEnable = () => {
+        try {
+          host.audio?.enable?.(levels).then(
+            () => { audioGestureBusy = false; console.log('[byop] audio enabled after gesture'); },
+            (error) => { audioGestureBusy = false; console.warn('[byop] audio enable retry failed:', error?.message || error); },
+          );
+        } catch { audioGestureBusy = false; }
+      };
+      if (!host.audio?.enabled) {
+        audioGestureBusy = true;
+        try { host.audio?.resume?.()?.catch?.(() => {}); } catch { /* ignore */ }
+        tryEnable();
         return;
       }
-      const levels = savedAudioLevels();
-      try {
-        host.audio?.resume?.()?.catch?.(() => {});
-        host.audio?.enable?.(levels).then(
-          () => console.log('[byop] audio enabled after gesture'),
-          (error) => console.warn('[byop] audio enable retry failed:', error?.message || error),
-        );
-      } catch { /* audio is optional */ }
+      // Already enabled: keep resuming until the context is actually running
+      // (iOS may leave it suspended/interrupted after a long in-browser build).
+      try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ }
+      if (host.audio.context?.state !== 'running') {
+        audioGestureBusy = true;
+        setTimeout(() => { audioGestureBusy = false; try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ } }, 120);
+      }
     };
-    window.addEventListener('pointerdown', resumeAudioOnGesture, { capture: true });
-    window.addEventListener('keydown', resumeAudioOnGesture, { capture: true });
+    // Safari/iOS historically needs touchend/click as the activation gesture.
+    for (const gestureEvent of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(gestureEvent, resumeAudioOnGesture, { capture: true, passive: true });
+    }
+    // If the game is already running but the context fell back to suspended
+    // (route load, interruption), resume on the next tick without requiring a
+    // new gesture when the page is visible.
+    const audioWatchdog = setInterval(() => {
+      if (document.hidden || !host.audio?.enabled) return;
+      try {
+        if (host.audio.context?.state !== 'running') host.audio.resume?.()?.catch?.(() => {});
+        host.audio.pump?.();
+      } catch { /* ignore */ }
+    }, 1000);
+    window.addEventListener('beforeunload', () => clearInterval(audioWatchdog));
 
     // Minimising the app must not leave a backlog: pause the device clock while
     // hidden, then drop queued PCM and restart cleanly on return (otherwise the
