@@ -458,6 +458,28 @@ function startSavedRom() {
   startRom(state.savedRom.bytes, state.savedRom.name, { saved: true });
 }
 
+/* The deployed reference pins the deterministic game core for THIS runtime.
+ * A device may keep an older game.wasm in OPFS/IndexedDB across a deploy; using
+ * it with the new runtime produced a silent, frozen game after an update. */
+async function loadCoreReference() {
+  const deployedBuild = document.querySelector('meta[name="dune-build"]')?.content || '';
+  const versioned = deployedBuild ? './reference.json?v=' + encodeURIComponent(deployedBuild) : './reference.json';
+  try {
+    // The versioned URL misses the service-worker cache after a deploy, so the
+    // validation data always describes the runtime that was actually shipped.
+    let response = await fetch(versioned, { cache: 'no-store' });
+    if (!response.ok) response = await fetch('./reference.json', { cache: 'no-store' });
+    if (!response.ok) return null;
+    const reference = await response.json();
+    return Number.isSafeInteger(reference.expected_game_bytes) && typeof reference.expected_game_sha256 === 'string'
+      ? reference
+      : null;
+  } catch { return null; }
+}
+function coreMatchesReference(bytes, sha, reference) {
+  return !reference || (sha === reference.expected_game_sha256 && bytes.length === reference.expected_game_bytes);
+}
+
 /* ---------------------------------------------------------------- build --- */
 
 function ensureWorker() {
@@ -498,7 +520,8 @@ function buildCore(romBytes) {
     };
     worker.addEventListener('message', onMessage);
     const copy = romBytes.slice();
-    worker.postMessage({ type: 'build', romBytes: copy, force: false }, [copy.buffer]);
+    const buildId = document.querySelector('meta[name="dune-build"]')?.content || '';
+    worker.postMessage({ type: 'build', romBytes: copy, force: false, build: buildId }, [copy.buffer]);
   });
 }
 
@@ -506,8 +529,14 @@ function buildCore(romBytes) {
 
 async function bootHost(romBytes, gameBytes) {
   const canvas = document.getElementById('canvas');
+  // Version the runtime URL like the rest of the deploy graph: a stale service
+  // worker used to return the previous runtime.wasm for the new game core, which
+  // froze the boot (no animation, no audio) exactly after an update.
+  const deployedBuild = document.querySelector('meta[name="dune-build"]')?.content || '';
+  const runtimeUrl = new URL('../runtime/runtime.wasm' + (deployedBuild ? '?v=' + encodeURIComponent(deployedBuild) : ''), import.meta.url).href;
   const host = new DuneHost({
     canvas,
+    runtimeUrl,
     log: (line) => console.log('[host]', line),
   });
   await host.init({ gameBytes });
@@ -781,6 +810,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       throw new Error('этот дамп не поддерживается — нужна USA-версия Dune: The Battle for Arrakis');
     }
     ui.hint.textContent = `ROM ${romBytes.length} байт · SHA-256 ${state.romSha.slice(0, 16)}…`;
+    state.coreReference = await loadCoreReference();
     window.__BYOP_ROM_SHA__ = state.romSha;
     saveRomInput(romBytes, name);
     // If this ROM was built before, use the cached core directly: no Worker,
@@ -789,17 +819,29 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     try {
       const cached = await readCachedGame(state.romSha);
       if (cached && cached.length > 1024) {
-        state.gameBytes = cached;
-        state.gameSha = await sha256Hex(cached);
-        setStatus('cache_read', 'Игра уже собрана — запускаем из памяти устройства');
+        const sha = await sha256Hex(cached);
+        if (coreMatchesReference(cached, sha, state.coreReference)) {
+          state.gameBytes = cached;
+          state.gameSha = sha;
+          setStatus('cache_read', 'Игра уже собрана — запускаем из памяти устройства');
+        } else {
+          console.warn('[byop] cached core belongs to an older runtime; rebuilding');
+          state.staleCore = true;
+        }
       }
     } catch { /* no OPFS cache yet */ }
     if (!state.gameBytes) {
       const idbCore = await idbGet(`core-${state.romSha}`);
       if (idbCore && idbCore.length > 1024) {
-        state.gameBytes = idbCore;
-        state.gameSha = await sha256Hex(idbCore);
-        setStatus('cache_read', 'Игра уже собрана — запускаем из памяти устройства');
+        const sha = await sha256Hex(idbCore);
+        if (coreMatchesReference(idbCore, sha, state.coreReference)) {
+          state.gameBytes = idbCore;
+          state.gameSha = sha;
+          setStatus('cache_read', 'Игра уже собрана — запускаем из памяти устройства');
+        } else {
+          console.warn('[byop] cached IndexedDB core belongs to an older runtime; rebuilding');
+          state.staleCore = true;
+        }
       }
     }
 
@@ -807,6 +849,26 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       setStatus('build', 'Собираем игру из ROM…');
       const result = await buildCore(romBytes);
       state.gameSha = result.output_sha256 || result.game_sha256;
+      if (state.gameBytes && state.coreReference
+        && !coreMatchesReference(state.gameBytes, state.gameSha, state.coreReference)) {
+        // The worker built a core for an older runtime (stale SW/py-package).
+        // Drop the stale offline shell once, then reload into a consistent graph.
+        if (!sessionStorage.getItem('byop-core-repair')) {
+          sessionStorage.setItem('byop-core-repair', '1');
+          setStatus('cache', 'Обновляем устаревшие файлы игры…');
+          try {
+            const registrations = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+            await Promise.all(registrations.map((r) => r.unregister?.().catch(() => {})));
+          } catch { /* ignore */ }
+          try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((key) => caches.delete(key)));
+          } catch { /* ignore */ }
+          location.reload();
+          return;
+        }
+        throw new Error('устаревшие файлы игры: обновите страницу');
+      }
       // The worker transfers the built core back, so the game can start even if
       // this browser's OPFS is unusable (WebKit/iOS may fail createWritable).
       if (result.core_bytes && result.core_bytes.length > 1024) {

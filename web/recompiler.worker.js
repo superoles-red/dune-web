@@ -12,6 +12,8 @@ const PHASES = new Set([
 ]);
 let pyodide = null;
 let reference = null;
+let buildId = '';
+const buildQuery = () => (buildId ? '?v=' + encodeURIComponent(buildId) : '');
 
 const post = (type, payload = {}, transfer = []) => self.postMessage({ type, ...payload }, transfer);
 const progress = (phase, fraction, label) => post('state', { phase, fraction, label });
@@ -23,7 +25,11 @@ async function sha256Hex(bytes) {
 
 async function loadReference() {
   if (!reference) {
-    const response = await fetch('./reference.json', { cache: 'no-store' });
+    // Version the request so an old service worker cannot answer a new deploy
+    // with the previous reference (cache-first build assets). Fall back to the
+    // plain URL when offline and only the cached copy exists.
+    let response = await fetch('./reference.json' + buildQuery(), { cache: 'no-store' });
+    if (!response.ok) response = await fetch('./reference.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`reference.json: HTTP ${response.status}`);
     reference = await response.json();
   }
@@ -72,7 +78,8 @@ async function ensurePyodide() {
   progress('pyodide', 0.01, 'Загрузка Pyodide (CPython → WebAssembly)');
   pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
   progress('unpack', 0.05, 'Распаковка перекомпилятора (MIT, ReArrakis)');
-  const response = await fetch('./py-package.zip', { cache: 'no-store' });
+  let response = await fetch('./py-package.zip' + buildQuery(), { cache: 'no-store' });
+  if (!response.ok) response = await fetch('./py-package.zip', { cache: 'no-store' });
   if (!response.ok) throw new Error(`py-package.zip: HTTP ${response.status}`);
   pyodide.unpackArchive(new Uint8Array(await response.arrayBuffer()), 'zip', { extractDir: '/work/py' });
   pyodide.FS.mkdirTree('/work/build');
@@ -87,7 +94,8 @@ async function ensurePyodide() {
   return pyodide;
 }
 
-async function build({ romBytes, force = false }) {
+async function build({ romBytes, force = false, build = '' }) {
+  buildId = build;
   await loadReference();
   const romSha = await sha256Hex(romBytes);
   post('rom', { romSha256: romSha, romBytes: romBytes.length });
