@@ -75,7 +75,8 @@ export class GameInterface {
   this.downloadButton=this.button('DOWNLOAD SAVE',()=>this.exportFile(),{id:'download-save',disabled:true}).button;
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
   this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
-  this.button(this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS',()=>this.openCredits(),{id:'open-credits'});
+  const creditsButton=this.button(this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS',()=>this.openCredits(),{id:'open-credits',className:'platform-credits'}).button;
+  creditsButton.style.cssText='grid-column:1/-1;justify-self:center;align-self:center;max-width:min(360px,86vw);min-height:52px;margin:12px auto 4px;font-weight:700;border-width:2px';
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
   this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
  }
