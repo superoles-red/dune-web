@@ -26,7 +26,7 @@ DYNAMIC_IMPORT_RE = re.compile(r"(\bimport\s*\(\s*)(['\"])(\.{1,2}/[^'\"?]+\.m?j
 def digest(*names: str) -> str:
     hasher = hashlib.sha256()
     for name in names:
-        path = WEB / name
+        path = WEB / name if not name.startswith("../") else (WEB / name).resolve()
         if path.is_file():
             hasher.update(path.read_bytes())
     return hasher.hexdigest()[:12]
@@ -71,14 +71,22 @@ def main() -> int:
     if not ENTRY.is_file():
         print("stamp: web/index.html is missing", file=sys.stderr)
         return 1
-    build = digest("byop-boot.mjs", "shell.js", "app.mjs", "game-ui.mjs")
+    # The build id must change whenever the runtime or the game-core reference
+    # changes, not only when frontend JS does: runtime.wasm/reference/py-package
+    # are requested with this id and the service worker caches by URL.
+    build = digest("byop-boot.mjs", "shell.js", "app.mjs", "game-ui.mjs",
+                   "reference.json", "py-src/reference.json",
+                   "../runtime/wasm/manifest.json", "../runtime/dune-runtime-v2.c.sha256")
     imports = stamp_module_graph(build)
     stamp_service_worker(build)
     html = ENTRY.read_text(encoding="utf-8")
     html = re.sub(r'(src="(?:\./)?byop-boot\.mjs)(\?v=[^"]*)?(")', rf'\1?v={build}\3', html)
     html = re.sub(r'(src="(?:\./)?shell\.js)(\?v=[^"]*)?(")', rf'\1?v={build}\3', html)
     html = re.sub(r"var CURRENT = '[^']*';", f"var CURRENT = 'dune-byop-{build}';", html)
-    if 'name="dune-build"' not in html:
+    if 'name="dune-build"' in html:
+        html = re.sub(r'<meta name="dune-build" content="[^"]*">',
+                      f'<meta name="dune-build" content="{build}">', html, count=1)
+    else:
         html = html.replace("<head>", f'<head>\n<meta name="dune-build" content="{build}">', 1)
     ENTRY.write_text(html, encoding="utf-8")
     print(f"stamp: build {build} -> web/index.html ({imports} import URLs, SW version)")

@@ -76,7 +76,6 @@ export class GameInterface {
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
   this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
   this.button(this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS',()=>this.openCredits(),{id:'open-credits'});
-  this.button('SUPPORT',()=>this.openSupport(),{id:'open-support-platform'});
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
   this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
  }
@@ -431,7 +430,9 @@ export class GameInterface {
  }
  update(state,camera,building){
   if(state?.titleLicenseReady)this.creditsUnlocked=true;
-  this.updateEpoch++;this.state=state||{};const s=this.state;this.tutorial?.setSuspended?.(this.trainingMode&&this.view==='native'&&(s.scene==='pause'||['pause','map'].includes(this.pendingScreen?.target)));if(this.isReady()){this.Module._dune_web_frontend_hold?.(this.view==='native'?0:1);const nativeRequest=this.pendingScreen;const frontendAudio=!nativeRequest||nativeRequest.kind==='frontend'||nativeRequest.kind==='route'&&['main','options'].includes(nativeRequest.target);this.Module._dune_web_frontend_audio?.(frontendAudio&&(this.view!=='native'||s.houseId===-1&&['boot','title','main','options'].includes(s.scene))?1:0);}
+  this.updateEpoch++;this.state=state||{};const s=this.state;
+  const supportVisible=this.view==='home'||this.view==='platform'||(this.view==='native'&&(s.scene==='pause'||s.scene==='options'));
+  if(this.homeSupportButton)this.homeSupportButton.hidden=!supportVisible;this.tutorial?.setSuspended?.(this.trainingMode&&this.view==='native'&&(s.scene==='pause'||['pause','map'].includes(this.pendingScreen?.target)));if(this.isReady()){this.Module._dune_web_frontend_hold?.(this.view==='native'?0:1);const nativeRequest=this.pendingScreen;const frontendAudio=!nativeRequest||nativeRequest.kind==='frontend'||nativeRequest.kind==='route'&&['main','options'].includes(nativeRequest.target);this.Module._dune_web_frontend_audio?.(frontendAudio&&(this.view!=='native'||s.houseId===-1&&['boot','title','main','options'].includes(s.scene))?1:0);}
   const campaignRun=!this.demoMode&&!this.trainingMode&&!this.creditsReplay;
   if(s.outcomeSeq>this.lastOutcome){this.lastOutcome=s.outcomeSeq;if(campaignRun&&s.outcome==='victory'&&validHouse(s.outcomeHouse)&&validMission(s.outcomeMission)){if(!this.store.complete(s.outcomeHouse,s.outcomeMission))this.tell('Прогресс пока хранится в памяти: запись недоступна');}if(s.outcome==='defeat'&&campaignRun)this.store.finish(s.outcomeHouse,s.outcomeMission);if(s.outcome==='victory'||s.outcome==='defeat')this.activeRun=null;}
   if(campaignRun&&s.activeRunArmed&&validHouse(s.activeRunHouse)&&validMission(s.activeRunMission)){const h=s.activeRunHouse,m=s.activeRunMission;if(this.resuming){this.store.adoptResume(h,m);this.resuming=false;}if(canStart(this.store.progress,h,m))this.activeRun={house:h,mission:m};}
@@ -571,11 +572,7 @@ export class GameInterface {
     this.button('LANGUAGES',()=>this.openLanguages(),{...opts,id:'open-languages',feedback:true});
     this.button('HOW TO PLAY?',()=>this.openControls(),{...opts,id:'open-controls',feedback:true});
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
-    if(this.platform&&scene!=='pause'){
-     this.supportButton=this.button('SUPPORT',()=>this.openSupport(),{...opts,id:'open-support'},this.shell).button;
-    }
     if(scene==='pause'){this.button('RESTART',()=>this.restartMission(),{...opts,id:'restart-mission',ariaLabel:'Начать текущую миссию заново'});this.button('MAIN MENU',()=>this.confirmMainMenu(),{...opts,id:'main-menu',ariaLabel:'Главное меню'});}
-    if(scene==='pause')this.button('SUPPORT',()=>this.openSupport(),{...opts,id:'open-support-pause'});
     this.backButton(()=>scene==='pause'?this.requestRoute('map'):this.mainMenu(),{feedback:true,disabled:pending});
     // Browser capabilities change through their own events, not native polls.
     // Refresh once for the newly built options, leaving sound labels live.
