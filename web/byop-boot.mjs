@@ -533,7 +533,7 @@ async function bootHost(romBytes, gameBytes) {
   // worker used to return the previous runtime.wasm for the new game core, which
   // froze the boot (no animation, no audio) exactly after an update.
   const deployedBuild = document.querySelector('meta[name="dune-build"]')?.content || '';
-  const runtimeUrl = new URL('../runtime/runtime.wasm' + (deployedBuild ? '?v=' + encodeURIComponent(deployedBuild) : ''), import.meta.url).href;
+  const runtimeUrl = new URL('./runtime/runtime.wasm' + (deployedBuild ? '?v=' + encodeURIComponent(deployedBuild) : ''), import.meta.url).href;
   const host = new DuneHost({
     canvas,
     runtimeUrl,
