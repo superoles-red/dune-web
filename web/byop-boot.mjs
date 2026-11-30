@@ -965,6 +965,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       };
       if (!host.audio?.enabled) {
         audioGestureBusy = true;
+        setTimeout(() => { audioGestureBusy = false; }, 4000);
         try { host.audio?.resume?.()?.catch?.(() => {}); } catch { /* ignore */ }
         tryEnable();
         return;
@@ -974,6 +975,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ }
       if (host.audio.context?.state !== 'running') {
         audioGestureBusy = true;
+        setTimeout(() => { audioGestureBusy = false; }, 4000);
         setTimeout(() => { audioGestureBusy = false; try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ } }, 120);
       }
     };
