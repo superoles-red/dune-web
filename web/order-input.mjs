@@ -68,6 +68,12 @@ export class OrderInput {
     const power=!!state.powerArmed,pairAllowed=kind!=='mouse'||power;
     const hadSource=source(state);
     const before=pairAllowed&&hadSource?this.captureActor():null;
+    if(before&&(!state.target||state.target.kind==='none'||!state.target.own)){
+      // Mobile move/attack: a single tap on empty ground (or an enemy) after
+      // selecting a unit issues the order immediately; the old pair window made
+      // players tap twice and usually cleared the selection instead of moving.
+      this.pair=null;this.lastAction='command';return +accepted(this.command(x,y,before));
+    }
     if(before&&objectTarget(state)){
       // A possible mobile order (or armed Palace double click) takes priority
       // over selecting its target. Ordinary lone selection waits only 100ms;

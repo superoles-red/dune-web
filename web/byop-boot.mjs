@@ -269,6 +269,23 @@ function resetUi() {
 }
 
 let bootStartedAt = performance.now();
+/* Created inside the first real gesture (ROM pick/Start), so the browser does not
+ * leave us with a suspended context after the long in-browser build. */
+let prewarmedAudioContext = null;
+function prewarmAudioContext() {
+  if (prewarmedAudioContext) { try { prewarmedAudioContext.resume?.()?.catch?.(() => {}); } catch { /* ignore */ } return prewarmedAudioContext; }
+  try {
+    const Factory = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Factory) return null;
+    prewarmedAudioContext = new Factory({ sampleRate: 48000, latencyHint: 'interactive' });
+    try { prewarmedAudioContext.resume?.()?.catch?.(() => {}); } catch { /* ignore */ }
+    window.__BYOP_AUDIO_CTX__ = prewarmedAudioContext;
+    return prewarmedAudioContext;
+  } catch { return null; }
+}
+for (const eventName of ['pointerdown', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(eventName, prewarmAudioContext, { capture: true });
+}
 function setStatus(phase, detail = '') {
   state.phase = phase;
   window.__BYOP_STATUS__ = { phase, detail };
@@ -944,7 +961,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // A gesture already happened (file picker click), so bring up audio once.
     host.audio?.enable?.(initialLevels).then(
       () => console.log('[byop] audio enabled'),
-      (error) => console.warn('[byop] audio unavailable:', error.message),
+      (error) => { console.warn('[byop] audio unavailable:', error.message); if (prewarmedAudioContext?.state === 'closed') prewarmedAudioContext = null; },
     );
     // Chrome/Safari may keep the context suspended when the build took longer
     // than the user activation window: resume it on the first real gesture.
@@ -959,7 +976,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         try {
           host.audio?.enable?.(levels).then(
             () => { audioGestureBusy = false; console.log('[byop] audio enabled after gesture'); },
-            (error) => { audioGestureBusy = false; console.warn('[byop] audio enable retry failed:', error?.message || error); },
+            (error) => { audioGestureBusy = false; if (prewarmedAudioContext?.state === 'closed') prewarmedAudioContext = null; console.warn('[byop] audio enable retry failed:', error?.message || error); },
           );
         } catch { audioGestureBusy = false; }
       };

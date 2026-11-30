@@ -74,9 +74,17 @@ def main() -> int:
     # The build id must change whenever the runtime or the game-core reference
     # changes, not only when frontend JS does: runtime.wasm/reference/py-package
     # are requested with this id and the service worker caches by URL.
-    build = digest("byop-boot.mjs", "shell.js", "app.mjs", "game-ui.mjs",
-                   "reference.json", "py-src/reference.json",
-                   "../runtime/wasm/manifest.json", "../runtime/dune-runtime-v2.c.sha256")
+    module_hasher = hashlib.sha256()
+    for path in sorted(list(WEB.glob("*.mjs")) + list(WEB.glob("*.js")) + list((WEB / "host").glob("*.mjs")) + list((WEB / "input-feedback").glob("*"))):
+        if path.is_file():
+            module_hasher.update(path.name.encode())
+            module_hasher.update(path.read_bytes())
+    build = hashlib.sha256((
+        digest("byop-boot.mjs", "shell.js", "app.mjs", "game-ui.mjs",
+               "reference.json", "py-src/reference.json",
+               "../runtime/wasm/manifest.json", "../runtime/dune-runtime-v2.c.sha256")
+        + module_hasher.hexdigest()
+    ).encode()).hexdigest()[:12]
     imports = stamp_module_graph(build)
     stamp_service_worker(build)
     html = ENTRY.read_text(encoding="utf-8")
