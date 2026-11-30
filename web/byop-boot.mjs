@@ -1234,8 +1234,18 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (!pending.__byopSince) pending.__byopSince = performance.now();
       // The main-menu route is the most common stall (pause -> MAIN MENU); do
       // not leave the black curtain up for 8 seconds, recover quickly.
-      const limit = pending.kind === 'frontend' ? 2500 : 5000;
+      // OPTIONS can be slow on a phone while the native screen fades in; retry
+      // the request once before dropping the player back to the main menu.
+      const limit = pending.kind === 'frontend' ? 3500 : (pending.target === 'options' ? 9000 : 6000);
       if (performance.now() - pending.__byopSince < limit) return;
+      if (!pending.__byopRetried) {
+        pending.__byopRetried = true;
+        pending.__byopSince = performance.now();
+        pending.sent = false;
+        record('route-retry', `${pending.kind}:${pending.target || ''}`);
+        try { ui.tryPending?.(); } catch { /* retry is best effort */ }
+        return;
+      }
       record('route-timeout', `${pending.kind}`);
       try { ui.failNative?.(pending, Error('native route timeout')); } catch (error) { record('route-timeout-fail', error.message); }
     }, 1000);
