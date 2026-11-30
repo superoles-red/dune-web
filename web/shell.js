@@ -38,45 +38,9 @@ let mapInput=null,inputCheck=null,lastMapTap=null,latestCamera={};
 let started=false,ready=false,bootstrapPaused=false,messageTimer,lastSize='',queuedResize=false;
 let mapHudTopInset=0,lastMapHudTopRatio=0;
 let lastGesture='idle',lastEdgeTime=0,latestActions={},lastActionKind='',lastCanvasVisible=null;
-let panMayCoast=false,inertialCameraHeld=false,pendingReadyYard=null,lastPointerPoint=null,lastPointerKind=initialPointerKind(),targetConfirmView=null,targetCancelView=null;
-// White border of the playable map field. Measured once per mission by panning
-// to both native clamp limits and restoring the camera within the same task.
-let mapBorder=null,mapBorderKey='';
-const mapBorderCanvas=document.createElement('canvas');mapBorderCanvas.id='map-border';mapBorderCanvas.setAttribute('aria-hidden','true');mapBorderCanvas.style.cssText='position:fixed;inset:0;z-index:4;pointer-events:none;display:none';document.body.append(mapBorderCanvas);
-function measureMapBorder(){
- if(mapBorder||!ready)return;
- const c0=nativeJSON('_dune_web_camera_debug');if(!c0.map)return;
- const cx=innerWidth/2,cy=innerHeight/2;
- if(!Module._dune_web_begin?.(cx,cy))return;
- try{
-  Module._dune_web_pan?.(1e7,1e7);const cMin=nativeJSON('_dune_web_camera_debug');
-  Module._dune_web_pan?.(-2e7,-2e7);const cMax=nativeJSON('_dune_web_camera_debug');
-  const scale=c0.scale||1;
-  const dx=-(c0.left-cMax.left)*(c0.cssWidth/(c0.outputWidth||c0.cssWidth||1))*scale;
-  const dy=-(c0.top-cMax.top)*(c0.cssHeight/(c0.outputHeight||c0.cssHeight||1))*scale;
-  Module._dune_web_pan?.(dx,dy);
-  const restored=nativeJSON('_dune_web_camera_debug');
-  if(Math.abs(restored.left-c0.left)>1||Math.abs(restored.top-c0.top)>1)return;
-  const mx=160,my=112;
-  mapBorder={left:cMin.cameraX+mx,right:cMax.cameraX-mx+320,top:cMin.cameraY+my,bottom:cMax.cameraY-my+224};
-  console.log('[map] border',JSON.stringify(mapBorder));
- }catch{mapBorder=null;}finally{Module._dune_web_end?.();}
-}
-function drawMapBorder(camera){
- const active=!!mapBorder&&!!camera.map&&gameUI?.displayed==='map'&&!gameUI?.capturesInput&&gameUI?.view==='native';
- if(!active){if(mapBorderCanvas.style.display!=='none')mapBorderCanvas.style.display='none';return;}
- const dpr=Math.min(devicePixelRatio||1,3),w=innerWidth,h=innerHeight;
- const key=[dpr,w,h,camera.left,camera.top,camera.scale,mapBorder.left,mapBorder.right,mapBorder.top,mapBorder.bottom].join(':');
- if(key===mapBorderKey&&mapBorderCanvas.style.display==='block')return;mapBorderKey=key;
- if(mapBorderCanvas.width!==w*dpr){mapBorderCanvas.width=w*dpr;mapBorderCanvas.height=h*dpr;}
- const x=mapBorderCanvas.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);x.fillStyle='#fff';
- const l=(mapBorder.left-camera.left)*camera.scale,r=(mapBorder.right-camera.left)*camera.scale,t=(mapBorder.top-camera.top)*camera.scale,b=(mapBorder.bottom-camera.top)*camera.scale;
- if(l>=0&&l<w)x.fillRect(Math.floor(l),0,2,h);
- if(r>0&&r<=w)x.fillRect(Math.ceil(r)-2,0,2,h);
- if(t>=0&&t<h)x.fillRect(0,Math.floor(t),w,2);
- if(b>0&&b<=h)x.fillRect(0,Math.ceil(b)-2,w,2);
- mapBorderCanvas.style.display='block';
-}
+let panMayCoast=false,inertialCameraHeld=false,pendingReadyYard=null,lastPointerPoint=null,lastPointerKind=initialPointerKind(),targetConfirmView=null,targetCancelView=null,lastMapFrame=null;
+// Straight white frame at the playable-map edge with a black outer margin.
+{const st=document.createElement('style');st.id='map-frame-style';st.textContent=`body.map-framed #canvas{position:fixed!important;left:4px;top:4px;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;outline:2px solid #fff;outline-offset:-2px;z-index:1}#scene-ui[hidden]{display:none}`;document.head.append(st);}
 function effectivePointerKind(kind){return qaMode&&params.get('pointer')==='touch'?'touch':kind;}
 function initialPointerKind(){return window.matchMedia?.('(pointer: coarse)').matches?'touch':'mouse';}
 const panInertia=new PanInertia();
@@ -324,7 +288,6 @@ function pollState(){
    document.getElementById('gesture-state').textContent=JSON.stringify({mode:lastGesture,...counters,inertia:panInertia.debug(),nativeCameraHeld:inertialCameraHeld,orderFeedback:orderFeedback.debug()});
   }
   gameUI?.update(campaign,camera,building);
-  if(camera.map&&gameUI?.displayed==='map'&&!gameUI?.capturesInput){measureMapBorder();drawMapBorder(camera);}
   if(gameUI?.capturesInput)orders.cancel();if(gameUI?.capturesInput||!camera.map)stopPanMotion();
   if(!legacyMode)syncTargetMode(camera,campaign);
   if(!legacyMode)orderFeedback.observe(latestActions,{blocked:!ready||!!gameUI?.capturesInput});
