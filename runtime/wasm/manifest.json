@@ -2,18 +2,18 @@
   "format": 1,
   "kind": "dune-runtime-wasm",
   "generated_by": "tools/wasm_runtime/build_runtime.py",
-  "generated_at_utc": "2026-11-30T14:48:12Z",
+  "generated_at_utc": "2026-11-30T14:55:28Z",
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "wasm": {
     "file": "runtime.wasm",
-    "sha256": "bedd03512ebd747248ab68987aaef2e81d61b8e758a29a561b670a6c7ed148bd",
-    "bytes": 902510,
+    "sha256": "149086c0e7634680b889d5c121783b5289cc1bd0a00946ee6e3ea86e2a7bfe28",
+    "bytes": 902470,
     "deterministic": true,
     "determinism": {
       "deterministic": true,
-      "first_sha256": "bedd03512ebd747248ab68987aaef2e81d61b8e758a29a561b670a6c7ed148bd",
-      "second_sha256": "bedd03512ebd747248ab68987aaef2e81d61b8e758a29a561b670a6c7ed148bd",
+      "first_sha256": "149086c0e7634680b889d5c121783b5289cc1bd0a00946ee6e3ea86e2a7bfe28",
+      "second_sha256": "149086c0e7634680b889d5c121783b5289cc1bd0a00946ee6e3ea86e2a7bfe28",
       "note": "Two consecutive wasm-ld links from identical objects."
     }
   },
@@ -1402,7 +1402,7 @@
         "emcc",
         "--version"
       ],
-      "seconds": 0.29,
+      "seconds": 0.25,
       "returncode": 0
     },
     {
@@ -1425,7 +1425,7 @@
         "-o",
         "<build>/obj/runtime.o"
       ],
-      "seconds": 1.66,
+      "seconds": 1.71,
       "returncode": 0
     },
     {
@@ -1440,7 +1440,7 @@
         "-o",
         "<build>/obj/audio.o"
       ],
-      "seconds": 1.13,
+      "seconds": 1.09,
       "returncode": 0
     },
     {
@@ -1467,7 +1467,7 @@
         "-o",
         "<build>/runtime.wasm"
       ],
-      "seconds": 1.22,
+      "seconds": 1.29,
       "returncode": 0
     },
     {
@@ -1520,7 +1520,7 @@
         "<build>/dump_abi.mjs",
         "<build>/runtime.wasm"
       ],
-      "seconds": 0.16,
+      "seconds": 0.17,
       "returncode": 0
     },
     {
@@ -1547,7 +1547,7 @@
         "-o",
         "<build>/runtime.determinism-2.wasm"
       ],
-      "seconds": 1.09,
+      "seconds": 1.12,
       "returncode": 0
     }
   ],
