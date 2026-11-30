@@ -587,7 +587,7 @@ export class GameInterface {
     this.button('MAIN MENU',()=>this.mainMenu({save:false}),{id:'credits-main-menu',feedback:false},this.footer);
    }else if(terminal(s)){
     const h=validHouse(s.terminalHouseId)?s.terminalHouseId:validHouse(s.outcomeHouse)?s.outcomeHouse:s.houseId,m=validMission(s.terminalMission)?s.terminalMission:validMission(s.outcomeMission)?s.outcomeMission:s.mission;
-    if(validHouse(h)&&validMission(m))this.button('REPLAY',()=>this.startMission(h,m),{id:'replay-outcome',ariaLabel:'Начать миссию заново'});
+    if(validHouse(h)&&validMission(m))this.button('REPLAY',async()=>{const name=this.missionName(h,m);if(await this.dialog.ask({title:'RESTART MISSION?',lines:[HOUSE_NAMES[h]+' - MISSION '+m,...(/^MISSION\s*\d+$/i.test(name)?[]:[name]),'','THE CURRENT MISSION WILL BE RESTARTED.'],confirm:'RESTART'}))this.startMission(h,m);},{id:'replay-outcome',ariaLabel:'Начать миссию заново'});
     this.button('MAIN MENU',()=>this.mainMenu(),{id:'outcome-main-menu',ariaLabel:'Главное меню'});
    }else if(s.inputKind==='confirm'&&!s.presentationFullFrame){
     const choices=s.choiceLabels||['YES','NO'];this.button(choices[0],()=>this.input(5,0),{...opts,id:'native-yes',ariaLabel:choices[0]==='PROCEED'?'Начать миссию':'Да'});this.button(choices[1],()=>this.input(5,1),{...opts,id:'native-no',ariaLabel:choices[1]==='ADVICE'?'Совет ментата':'Нет'});

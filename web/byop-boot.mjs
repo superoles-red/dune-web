@@ -1260,8 +1260,13 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // every frame made the host flip between the expanded frame and the
       // native 320x224 frame; the canvas backing size changed with it, which is
       // exactly the 'old TV / extra pixels while swiping' the iPhone showed.
-      const mapScene = ui.view === 'native' && ui.state && ui.state.scene === 'map';
-      host.setPresentation?.(mapScene ? 'expanded' : 'auto');
+      const state = ui.state || {};
+      // Flyover/victory/defeat frames are native 320x224 full-screen sequences;
+      // presenting them through the expanded map path cropped them (the broken
+      // "planes on a cut screen" regression). Force native for those scenes.
+      const fullNative = !!state.battlePresentation || !!state.flyover || ['victory','defeat','results','ending','credits'].includes(state.scene);
+      const mapScene = ui.view === 'native' && state.scene === 'map' && !fullNative;
+      host.setPresentation?.(fullNative ? 'native' : mapScene ? 'expanded' : 'auto');
     }, 250);
     window.addEventListener('beforeunload', () => clearInterval(renderTimer));
     const traceTimer = setInterval(() => {
