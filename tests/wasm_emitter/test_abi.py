@@ -32,7 +32,8 @@ class AbiTests(unittest.TestCase):
 
     def test_runtime_contract(self):
         report = abi.check_runtime_contract(ROOT, abi.REFERENCE_NATIVE_ABI)
-        self.assertEqual(report["runtime_bytes"], 129922)
+        manifest = json.loads((ROOT / "runtime" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["runtime_bytes"], manifest["runtime_bytes"])
         self.assertEqual(report["savestate"]["ram_offset"], 94)
         self.assertEqual(report["cpu_struct"], "runtime v2 == vendor runtime.h")
 
