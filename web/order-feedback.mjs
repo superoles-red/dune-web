@@ -1,13 +1,13 @@
 // Display-only acknowledgement of the original contextual-A commit. The native
 // action register classifies commands; JavaScript never guesses from ownership.
-export const ORDER_FEEDBACK_DURATION=620;
+export const ORDER_FEEDBACK_DURATION=900;
 const pointerKind=kind=>['mouse','touch','pen'].includes(kind)?kind:null;
 export function initialFeedbackPointerKind(){
  try{return globalThis.matchMedia?.('(pointer: coarse)').matches?'touch':'mouse';}catch{return 'mouse';}
 }
 export function orderFeedbackPulse(elapsed){
  if(!Number.isFinite(elapsed)||elapsed<0||elapsed>=ORDER_FEEDBACK_DURATION)return 0;
- return elapsed<240?1:elapsed<300?0:2;
+ return 1;
 }
 export function projectOrderFeedback(world,camera,rect,width=26,height=26){
  if(!world||!camera?.map||!rect||![world.x,world.y,camera.left,camera.top,camera.scale,camera.scaleY,rect.left,rect.top,rect.width,rect.height].every(Number.isFinite)||camera.scale<=0||camera.scaleY<=0)return null;
@@ -81,12 +81,21 @@ export class OrderFeedback {
   if(elapsed>=ORDER_FEEDBACK_DURATION){this.current=null;this.lastPulse=0;this.lastProjection=null;return;}
   const asset=this.current.kind==='special'?this.assets.attack:this.assets[this.current.kind]||(this.current.kind==='move'?this.manifest:null),pulse=orderFeedbackPulse(elapsed),rect=this.canvas.getBoundingClientRect(),p=projectOrderFeedback(this.current,camera,rect,asset?.width||26,asset?.height||26);
   if(!p||!pulse)return;
-  if((!this.ready||!asset)&&this.current.kind!=='special'){
-   Object.assign(this.fallback.style,{display:'block',left:p.x+'px',top:p.y+'px',width:p.width+'px',height:p.height+'px'});
-   this.element.hidden=false;return;
+  if(this.current.kind!=='special'){
+   // A bright frame makes the confirmation unmistakable on a phone even when
+   // the 26x26 original cursor is tiny against the terrain.
+   const size=Math.max(44,p.width);
+   Object.assign(this.fallback.style,{
+    display:'block',
+    left:(p.x+p.width/2-size/2)+'px',top:(p.y+p.height/2-size/2)+'px',
+    width:size+'px',height:size+'px',
+    border:'2px solid #fff3c4',
+    boxShadow:'0 0 0 2px #000b, 0 0 14px #fff3c488',
+   });
+   this.element.hidden=false;
   }
   if(!this.ready||!asset)return;
-  this.fallback.style.display='none';
+  if(this.current.kind!=='special')this.fallback.style.display='block';
   if(this.current.kind==='special'){const size=Math.max(128,Math.min(256,Math.min(rect.width,rect.height)*.44)),cx=p.x+p.width/2,cy=p.y+p.height/2;p.x=cx-size/2;p.y=cy-size/2;p.width=p.height=size;}
   if(this.lastPulse!==pulse){this.lastPulse=pulse;this.displayedPulses++;}
   if(asset.url)this.image.src=asset.url;Object.assign(this.image.style,{left:p.x+'px',top:p.y+'px',width:p.width+'px',height:p.height+'px'});this.lastProjection=p;this.element.hidden=false;this.image.hidden=false;
