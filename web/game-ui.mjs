@@ -75,9 +75,14 @@ export class GameInterface {
   this.downloadButton=this.button('DOWNLOAD SAVE',()=>this.exportFile(),{id:'download-save',disabled:true}).button;
   this.button('LOAD SAVE FILE',()=>pickSaveFile(file=>this.importFile(file)),{id:'upload-save'});
   this.button('UPDATE GAME',()=>this.updateGame(),{id:'update-game'});
-  const creditsButton=this.button(this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS',()=>this.openCredits(),{id:'open-credits',className:'platform-credits'}).button;
-  creditsButton.style.cssText='grid-column:1/-1;justify-self:center;align-self:center;max-width:min(360px,86vw);min-height:52px;margin:12px auto 4px;font-weight:700;border-width:2px';
   this.button('SOURCE CODE',()=>this.platform.openSource(),{id:'source-code'});
+  this.platformCredits?.remove?.();
+  const credits=document.createElement('button');credits.type='button';credits.id='open-credits';
+  credits.textContent=this.art.language?.russian?'БЛАГОДАРНОСТИ':'CREDITS';
+  credits.setAttribute('aria-label',credits.textContent);
+  credits.style.cssText='position:fixed;left:50%;top:34vh;transform:translate(-50%,-50%);width:min(320px,76vw);height:56px;z-index:45;background:#9393b6;color:#101018;border:2px outset #dedeea;font:bold 15px/1 monospace;letter-spacing:1px;cursor:pointer;';
+  credits.addEventListener('click',()=>this.openCredits());
+  document.body.append(credits);this.platformCredits=credits;
   this.backButton(()=>this.closePlatform());this.refreshPlatform();this.prepareSaveFile();
  }
  closePlatform(){return this.front(()=>{this.platformNotice='';const scene=this.platformOrigin||'options';this.lastNativeKey='';if(scene==='home')this.showHome();else if(this.state.scene===scene){this.showNative(this.state);this.displayed=scene;}else this.requestRoute(scene);});}
@@ -152,7 +157,7 @@ export class GameInterface {
   const view=this.art.decorate(b,label,options);this.bound.push(view);if(action)b.addEventListener('click',e=>{e.stopPropagation();if(this.busy||this.dialog?.active||this.curtain.active||this.pendingScreen&&!options.allowPending)return;view.pulse?.();this.resumeAudio();if(options.feedback!==false)this.uiSound();action();});return {button:b,view};
  }
  clear(view,title){
-  this.supportButton?.remove();this.supportButton=null;
+  this.supportButton?.remove();this.supportButton=null;this.platformCredits?.remove?.();this.platformCredits=null;
   for(const b of this.bound)b.dispose();this.bound=[];this.optionViews.clear();this.actions.replaceChildren();this.footer.replaceChildren();this.actions.hidden=false;this.footer.hidden=false;this.actions.removeAttribute('style');this.actions.className='scene-actions';this.view=view;if(this.isReady())this.Module._dune_web_frontend_hold?.(view==='native'?0:1);this.element.dataset.view=view;this.element.hidden=false;this.title=title;
   const accessibleTitle=this.art.displayText?.(title||'DUNE')||title||'DUNE';this.heroCanvas.setAttribute('aria-label',accessibleTitle);this.caption.setAttribute('aria-label',accessibleTitle);this.messageText='';this.liveText=false;this.message.hidden=true;this.element.dataset.hasMessage='false';this.element.dataset.dialog='false';this.element.dataset.optionsLayout='false';this.element.dataset.timeline='false';this.element.dataset.story='false';this.element.dataset.terminal='false';this.element.dataset.ready='true';this.homeSupportButton.hidden=view!=='home';this.paintKey='';this.heroPaintKey='';if(this.hero)this.hero.style.cssText='';this.element.dataset.artLocked='false';this.drawCaption();
  }

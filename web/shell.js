@@ -38,7 +38,9 @@ let mapInput=null,inputCheck=null,lastMapTap=null,latestCamera={};
 let started=false,ready=false,bootstrapPaused=false,messageTimer,lastSize='',queuedResize=false;
 let mapHudTopInset=0,lastMapHudTopRatio=0;
 let lastGesture='idle',lastEdgeTime=0,latestActions={},lastActionKind='',lastCanvasVisible=null;
-let panMayCoast=false,inertialCameraHeld=false,pendingReadyYard=null,lastPointerPoint=null,lastPointerKind=initialPointerKind(),targetConfirmView=null,targetCancelView=null;
+let panMayCoast=false,inertialCameraHeld=false,pendingReadyYard=null,lastPointerPoint=null,lastPointerKind=initialPointerKind(),targetConfirmView=null,targetCancelView=null,lastMapFrame=null;
+// Straight white frame at the playable-map edge with a black outer margin.
+{const st=document.createElement('style');st.id='map-frame-style';st.textContent=`body.map-framed #canvas{position:fixed!important;left:4px;top:4px;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;outline:2px solid #fff;outline-offset:-2px;z-index:1}#scene-ui[hidden]{display:none}`;document.head.append(st);}
 function effectivePointerKind(kind){return qaMode&&params.get('pointer')==='touch'?'touch':kind;}
 function initialPointerKind(){return window.matchMedia?.('(pointer: coarse)').matches?'touch':'mouse';}
 const panInertia=new PanInertia();
@@ -286,6 +288,8 @@ function pollState(){
    document.getElementById('gesture-state').textContent=JSON.stringify({mode:lastGesture,...counters,inertia:panInertia.debug(),nativeCameraHeld:inertialCameraHeld,orderFeedback:orderFeedback.debug()});
   }
   gameUI?.update(campaign,camera,building);
+  const framed=!!ready&&!!camera.map&&gameUI?.displayed==='map'&&!gameUI?.capturesInput&&gameUI?.view==='native';
+  if(framed!==lastMapFrame){lastMapFrame=framed;document.body.classList.toggle('map-framed',framed);resizeGame();}
   if(gameUI?.capturesInput)orders.cancel();if(gameUI?.capturesInput||!camera.map)stopPanMotion();
   if(!legacyMode)syncTargetMode(camera,campaign);
   if(!legacyMode)orderFeedback.observe(latestActions,{blocked:!ready||!!gameUI?.capturesInput});
