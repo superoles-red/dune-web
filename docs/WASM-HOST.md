@@ -109,7 +109,7 @@ WASI `()=>0`, WASI fd_write → console)        exports dune_web_frame_rgb()    
 Линковка (как в `tools/wasm_integration/link_and_run.mjs`, но в браузере):
 
 1. `runtime/wasm/loader.mjs` → `loadRuntime({wasmBytes})`, `initRuntime(rt)` → ABI-дескриптор
-   (140 слов) из `dune_abi_descriptor()`, проверенный пин-хеш `fb47e138…`.
+   (140 слов) из `dune_abi_descriptor()`, проверенный пин-хеш `14d5224d…`.
 2. `WebAssembly.compile(gameBytes)`; импорты строятся из `WebAssembly.Module.imports()`:
    `env.memory` = память рантайма, каждый `env.dune_*` = **тот же объект**, что экспортирует
    рантайм (`rt.exports[name]`, проверка `typeof === 'function'`) — JS на пути инструкции нет.

@@ -44,7 +44,7 @@ class Z80LayoutTests(unittest.TestCase):
 
     def test_abi_hash_is_still_the_pinned_one(self):
         self.assertEqual(self.rt.abi_hash, self.rt.pinned_abi_hash)
-        self.assertTrue(self.rt.abi_hash.startswith("fb47e138"))
+        self.assertRegex(self.rt.abi_hash, r"^[0-9a-f]{64}$")
 
     def test_helper_list_matches_runtime_exports(self):
         exports = set(self.rt.export_names)

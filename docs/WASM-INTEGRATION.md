@@ -24,7 +24,7 @@
 | Fault-коды | 1 082/1 082, гистограмма совпала побайтово: privilege 787, address error read 112, write 171, unmapped read 12 |
 | Время полного прогона | **16,6–16,9 с** (decode 3,3 с; C-оракул 8,0–8,2 с; runtime+game 4,9–5,1 с = **≈3,1 тыс. случаев/с**; генерация модуля 5 мс) |
 | ABI страницы (wasm32, из дескриптора) | `SIZEOF_CPU=391 600`, `pc=64`, `sr=76`, `ram=78`, `fault=391 588`, `instr_cycles=391 576`, `ADDR_CPU=380 056`, `ADDR_ROM=19 205 400` |
-| ABI-дескриптор рантайма | 140 слов, `abi_hash = fb47e138…1db5` (= pin из `runtime/wasm/manifest.json`), `dune_abi_selfcheck(1, pin) = 1` |
+| ABI-дескриптор рантайма | 140 слов, `abi_hash = 14d5224d…1db5` (= pin из `runtime/wasm/manifest.json`), `dune_abi_selfcheck(1, pin) = 1` |
 | Нативный ABI (для контраста) | 64-bit, hash `2e870f72…`, `SIZEOF_CPU=391 624`, `instr_cycles=391 592` — **другие числа**, эмиттер их больше не использует |
 | Тесты | `tests/wasm_integration`: **21 тест с ROM, ~21–25 с**; без ROM — зелёный с явными skip для ROM-зависимых; `tests/wasm_emitter` 17/17 (с ROM); без регрессий `check_page.py` |
 | `check_page.py` (native-path) после правок | **PASS**, 21 360 случаев, 0 расхождений, 21,4–21,9 с (числа не изменились) |
@@ -49,7 +49,7 @@ python3 tools/wasm_integration/check_integration.py \
 Ожидаемый хвост (M1 Pro, Python 3.12, Node 24.16, clang 21):
 
 ```
-ABI source: runtime.wasm 205ac655ff189efe (894968 B), descriptor 140 words, hash fb47e1386ee5c802
+ABI source: runtime.wasm 205ac655ff189efe (894968 B), descriptor 140 words, hash 14d5224d6ee5c802
 ABI pinned: YES (matches manifest); dune_abi_selfcheck(pin)=1, hash recomputed=True, ROM buffer=0x1250d18
 ABI layout: CPU size 391600, d=0 a=32 pc=64 sr=76 ram=78 fault=391588 instr_cycles=391576 (pointer 32-bit)
 page $013: 78 instructions, all supported

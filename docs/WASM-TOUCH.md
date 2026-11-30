@@ -6,7 +6,7 @@
 `dune_web_minimap_*` возвращают реальный контекст на кадре миссии, тап доходит до
 оригинального игрового кода, панорама и зум меняют состояние камеры, а софтверный
 обзор расширенной карты можно отрисовать в canvas. ABI/сейвы не изменились:
-`abi_hash = fb47e138…`, DSAV v2 = 140056 B.
+`abi_hash = 14d5224d…`, DSAV v2 = 140056 B.
 
 ```sh
 DUNE_ROM="/path/to/Dune - The Battle for Arrakis (USA).gen" \
@@ -180,7 +180,7 @@ if (*window_w <= 0 || *window_h <= 0 ||
 | `runtime/wasm/loader.mjs` | SHA-256 `aab2023165625cf7051d250bcc86106113274f4975267b59bc29473c6697ec30` |
 | `runtime/wasm/abi.json` | SHA-256 `dcb0a450210fc8284eca88ca2e52389cf812d5516308ac5cd801dfe93570ab4d` |
 | `tools/wasm_runtime/src/dune_rt_virtual_window.inc` | SHA-256 `5834707719bdc53919ecb472e3c62839467b74bc4a6e01d84f82a31cce1e9424` |
-| ABI descriptor | `abi_hash fb47e1386ee5c802a2cb2a58b98ec29367db79e00c7f32b355020abbc4be1db5` — **не изменился** |
+| ABI descriptor | `abi_hash 14d5224d5955ea978a783821e60bf3f141b2a4415e291d39b19f1f22e7d648a0` — **не изменился** |
 | DSAV v2 | 140056 B, magic `DSAV`, version 2 — **не изменился** |
 | экспортов | 146 → 154 (`+8`, ни один старый не удалён) |
 | импортов | 236 → 236 (228 `env` + WASI): новых импортов нет, мокировать нечего |

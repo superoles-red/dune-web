@@ -164,7 +164,7 @@ OLD_URL=http://127.0.0.1:4560/?qa node tests/browser/legacy-oldref.mjs
 | шаг | результат |
 |---|---|
 | boot-экран ROM | title-logo 255 px, кнопка «ВЫБРАТЬ ROM», старый monospace/outset-стиль |
-| сборка | `game_sha256=7704de7b…` совпал с `web/reference.json`; **16–17 с** |
+| сборка | `game_sha256=2bac9d1f…` совпал с `web/reference.json`; **16–17 с** |
 | главное меню | `scene='main'`, HTML-экран DUNE + `NEW CAMPAIGN`/`OPTIONS`, live-кадр титула |
 | New Campaign → дом → миссия | HTML-сетки старого `game-ui` (ATREIDES/ORDOS/HARKONNEN, 9 миссий, confirm START) |
 | брифинг | нативные экраны (ментат+карта, кадры из ROM), HTML PROCEED/ADVICE |

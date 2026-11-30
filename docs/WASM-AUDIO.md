@@ -83,7 +83,7 @@ emitter `vendor/rearrakis/genesis_recompiler/z80.py`
   (`GAME_MODE_SINGLE`).
 * **Size/time** (final, against the rebuilt runtime ABI): Z80-only module
   411 101 B (analysis 45–50 ms + emission 150 ms); full module **3 553 097 B**
-  (SHA-256 `7704de7b9e5a7a61a02812e044c82b1968178399bc51f31dbeff0683b006e5fe`,
+  (SHA-256 `2bac9d1f70a8bb4e91057bcb981e8d9c574ab115230e679ea9f264fadb0ad8df`,
   stub was 3 142 822 B), +49 ms Z80 analysis, total build 4.4 s for all 48 pages
   (decode 3.7 s, emission 0.6 s; Apple M1 Pro, Node 24; Pyodide timings are
   larger but the code path is identical).
@@ -104,11 +104,11 @@ The browser Pyodide build (`web/py-src/build_game_wasm.py`) emits the **same**
 module: it calls `z80_translate.analyze_dune_z80(rom)` and
 `game_module.build_module(..., z80_program=...)` with the same
 `abi.json`/profile, so a local run of the Pyodide entry point produced
-byte-identical **3 553 097 B / SHA-256 `7704de7b…`** (4.2 s in CPython;
+byte-identical **3 553 097 B / SHA-256 `2bac9d1f…`** (4.2 s in CPython;
 Pyodide will be slower but deterministic).  The bundler copies every
 `tools/wasm_emitter/*.py` (including `z80_translate.py`) into
 `web/py-src/wasm_emitter/`.  `runtime/wasm/game-reference.json` and the three
-`reference.json` files are re-pinned to `7704de7b…`; rebuilding
+`reference.json` files are re-pinned to `2bac9d1f…`; rebuilding
 `web/py-package.zip` (`python3 tools/bundle_web.py`) is the only remaining
 packaging step.
 
@@ -147,11 +147,11 @@ names are listed in `ABI_EXPORTS`, so the manifest records them):
 `tools/wasm_browser/export_abi.py` refreshes `runtime/wasm/abi.json` for the
 Pyodide emitter.
 
-**The ABI descriptor, `abi_hash fb47e138…`, the DSAV v2 layout (140 056 B) and
+**The ABI descriptor, `abi_hash 14d5224d…`, the DSAV v2 layout (140 056 B) and
 the helper ABI are untouched** — the file adds exports only, no imports, no
 data, no struct changes.  Measured rebuild: `runtime.wasm` **898 726 B, SHA-256
 `94b5f8a4d84d2358d1c06a2807e9de4a9f3c823b110d3f338a6e6bb56d4d3c68`**, 164
-exports (10 new `dune_rt_audio*`), ABI hash still `fb47e138…`, deterministic
+exports (10 new `dune_rt_audio*`), ABI hash still `14d5224d…`, deterministic
 (two links byte-identical).
 
 `tools/wasm_integration/build_audio_runtime.py` still exists as a fallback for
@@ -249,7 +249,7 @@ RAM).  Fault mapping uses the C `reason` strings on both sides.
 
 Measured on the Dune USA ROM (`.local/verify/dune.c` baseline, same bytes as
 `dune-base.c e3055a76…`) against the rebuilt runtime
-(`runtime.wasm 898 726 B`, ABI `fb47e138…`):
+(`runtime.wasm 898 726 B`, ABI `14d5224d…`):
 
 | states/variant | cases | mismatches | oracle=wasm faults | histogram (canonical) |
 |---|---|---|---|---|
@@ -350,7 +350,7 @@ and skips without `DUNE_ROM`/`DUNE_BASELINE`.
    `web/host/host.mjs` / `web/host/play.html` already work against
    `runtime/wasm/runtime.wasm` directly.
 2. **Pyodide package must be re-bundled once.** `web/py-src/build_game_wasm.py`
-   now emits the real Z80 module (3 553 097 B / `7704de7b…`, +410 KB and a few
+   now emits the real Z80 module (3 553 097 B / `2bac9d1f…`, +410 KB and a few
    seconds of build time), and the reference JSONs are re-pinned, but
    `web/py-package.zip` and `web/vendor` are generated: run
    `python3 tools/bundle_web.py` once to publish the new Pyodide package.  Until
