@@ -2,7 +2,7 @@
   "format": "dune-game-reference/1",
   "rom_sha256": "b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba",
   "abi_hash": "fb47e1386ee5c802a2cb2a58b98ec29367db79e00c7f32b355020abbc4be1db5",
-  "expected_game_sha256": "7704de7b9e5a7a61a02812e044c82b1968178399bc51f31dbeff0683b006e5fe",
+  "expected_game_sha256": "2bac9d1f70a8bb4e91057bcb981e8d9c574ab115230e679ea9f264fadb0ad8df",
   "expected_game_bytes": 3553097,
   "instructions": 40382,
   "pages": 48,

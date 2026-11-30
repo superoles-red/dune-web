@@ -62,6 +62,12 @@ export class OrderFeedback {
   // the exact target. Panning/pinching move the map underneath the marker.
   this.specialImage.hidden=!(this.special?.armed&&attack&&point)||(!this.anchoredSpecial&&!fixed&&this.specialDragging);if(!this.specialImage.hidden){this.specialImage.src=attack.url;Object.assign(this.specialImage.style,{left:(r.left+point.x)+'px',top:(r.top+point.y)+'px',opacity:'.65'});}
   this.element.hidden=this.specialImage.hidden;this.image.hidden=true;
+  // While choosing a destination the original move reticle must be visible at
+  // the projected target (the old build showed a square/crosshair cursor).
+  if(!this.current&&this.targetPreview&&this.ready&&this.manifest){
+   const preview=projectOrderFeedback(this.targetPreview,camera,r,this.manifest.width||26,this.manifest.height||26);
+   if(preview){this.image.src=this.manifest.url;Object.assign(this.image.style,{left:preview.x+'px',top:preview.y+'px',width:preview.width+'px',height:preview.height+'px',opacity:'.85'});this.element.hidden=false;this.image.hidden=false;}
+  }
   if(!this.current)return;
   // RAF timestamps describe the beginning of a frame. A native-order poll can
   // run later within it, especially on a busy phone; that acknowledgement is

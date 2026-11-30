@@ -868,8 +868,19 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
     host.start();
 
+    // Respect the player's saved MUSIC/SOUND levels instead of forcing 100%.
+    const savedAudioLevels = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem('dune-sega-audio-v1') || 'null');
+        if (value?.version === 1 && [100, 50, 25, 10, 0].includes(value.music) && [100, 50, 25, 10, 0].includes(value.sound)) {
+          return { music: value.music, sound: value.sound };
+        }
+      } catch { /* ignore */ }
+      return { music: 100, sound: 100 };
+    };
+    const initialLevels = savedAudioLevels();
     // A gesture already happened (file picker click), so bring up audio once.
-    host.audio?.enable?.({ music: 100, sound: 100 }).then(
+    host.audio?.enable?.(initialLevels).then(
       () => console.log('[byop] audio enabled'),
       (error) => console.warn('[byop] audio unavailable:', error.message),
     );
@@ -880,13 +891,19 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // every gesture until the audio pipeline is actually enabled.
     const resumeAudioOnGesture = () => {
       if (host.audio?.enabled) {
-        window.removeEventListener('pointerdown', resumeAudioOnGesture, true);
-        window.removeEventListener('keydown', resumeAudioOnGesture, true);
+        // Enabled but suspended is the common iOS case: the build outlived the
+        // activation and the context stayed suspended. Keep resuming on gestures.
+        try { host.audio.resume?.()?.catch?.(() => {}); host.audio.pump?.(); } catch { /* ignore */ }
+        if (host.audio.context?.state === 'running') {
+          window.removeEventListener('pointerdown', resumeAudioOnGesture, true);
+          window.removeEventListener('keydown', resumeAudioOnGesture, true);
+        }
         return;
       }
+      const levels = savedAudioLevels();
       try {
         host.audio?.resume?.()?.catch?.(() => {});
-        host.audio?.enable?.({ music: 100, sound: 100 }).then(
+        host.audio?.enable?.(levels).then(
           () => console.log('[byop] audio enabled after gesture'),
           (error) => console.warn('[byop] audio enable retry failed:', error?.message || error),
         );

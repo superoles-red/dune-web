@@ -64,7 +64,22 @@ export class BrowserFeatures {
   this.updateCheck=Promise.resolve().then(()=>r.update()).catch(()=>{/* Keep the verified offline copy when the network fails. */}).finally(()=>{this.updateCheck=null;this.emit();});
   return this.updateCheck;
  }
- updateGame({automatic=false}={}){this.win.location.assign(automatic?'./update.html?auto=1&v=20261113-feedback':'./update.html');}
+ updateGame({automatic=false}={}){this.updateNow?.({automatic});}
+ async updateNow({automatic=false}={}){
+  if(this.updating)return this.updating;
+  this.updating=(async()=>{
+   this.state.status='downloading';this.state.preparing=true;this.lastWorkerError=null;this.emit();
+   try{
+    const registrations=await this.nav?.serviceWorker?.getRegistrations?.()||[];
+    await Promise.all(registrations.map(r=>r.update?.().catch(()=>{})));
+    for(const r of registrations)(r.waiting||r.installing)?.postMessage({type:'SKIP_WAITING'});
+    try{const keys=await this.win?.caches?.keys?.()||[];await Promise.all(keys.map(k=>this.win.caches.delete(k)));}catch{/* caches optional */}
+    await Promise.all(registrations.map(r=>r.unregister?.().catch(()=>{})));
+   }catch(error){this.lastWorkerError=error?.message||String(error);}
+   this.win?.location?.reload?.();
+  })();
+  return this.updating;
+ }
  async fullscreen(){
   // Invoke the actual API synchronously in the click's user activation.
   if(this.doc.fullscreenElement||this.doc.webkitFullscreenElement){const exit=this.doc.exitFullscreen||this.doc.webkitExitFullscreen;await exit?.call(this.doc);return 'exited';}

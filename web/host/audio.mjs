@@ -272,6 +272,12 @@ export class DuneAudio {
   /** Drain up to ``maxChunks`` packets and post them to the worklet. */
   pump({ maxChunks = 2 } = {}) {
     if (!this.enabled || !this.node) return 0;
+    // Never outrun the device clock: keep a small jitter buffer (~150 ms). When
+    // the queue is high, wait for the worklet to consume instead of posting
+    // more bursts, which used to fill the ring and cycle through audible drops.
+    const queued = this.workletStats.queued || 0;
+    const highWater = this.chunkFrames * 4 + 1024;
+    if (queued >= highWater) return 0;
     const exports = this.host.exports;
     const memory = this.host.memory;
     if (!memory || !memory.buffer) return 0;

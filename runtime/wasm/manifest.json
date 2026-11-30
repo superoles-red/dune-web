@@ -2,18 +2,18 @@
   "format": 1,
   "kind": "dune-runtime-wasm",
   "generated_by": "tools/wasm_runtime/build_runtime.py",
-  "generated_at_utc": "2026-11-29T09:10:07Z",
+  "generated_at_utc": "2026-11-30T02:12:16Z",
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "wasm": {
     "file": "runtime.wasm",
-    "sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
-    "bytes": 902253,
+    "sha256": "67e963c6bd999f220ef7539d62cb3b4543fc11816220ff9d971dd7d6f115ed58",
+    "bytes": 902550,
     "deterministic": true,
     "determinism": {
       "deterministic": true,
-      "first_sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
-      "second_sha256": "1445ba5a2c776f9fa0915fc8d77265de9db82315cd3cc6f8aaa29f88a9a87287",
+      "first_sha256": "67e963c6bd999f220ef7539d62cb3b4543fc11816220ff9d971dd7d6f115ed58",
+      "second_sha256": "67e963c6bd999f220ef7539d62cb3b4543fc11816220ff9d971dd7d6f115ed58",
       "note": "Two consecutive wasm-ld links from identical objects."
     }
   },
@@ -90,12 +90,12 @@
   },
   "source": {
     "runtime_file": "dune-runtime-v2.c",
-    "runtime_sha256": "e47a4cae5d5235851a2d1b12269ab38ef23c969aa37b5314250fe1d6c8436b30",
-    "runtime_bytes": 129922,
+    "runtime_sha256": "60933079dd72a9ca0919a1e541a5709fe59ea81f3a63e94ab3109298cdd870d3",
+    "runtime_bytes": 129923,
     "generated_prefix_sha256": "f7c9e0c4e1bee43c6c8cdb0d88151a9e4f061731ce47ba10536a10e85775322a",
     "generated_prefix_bytes": 180,
-    "full_preamble_sha256": "4d6181fd0091dab7bd8f86dd4eba4f75470b95187f0c5341f2ca1fb9a1f9b306",
-    "full_preamble_bytes": 130103,
+    "full_preamble_sha256": "fbd75ae5e00f524763864e224abaa99e17e4d2f213a740c3fe0beb3540ced0b3",
+    "full_preamble_bytes": 130104,
     "prepared_audio_sha256": "66413a1ceacec5316cc0bd2cf8c70e322b3795b1e5dcfaa83a18f89d7d74187e",
     "prepared_audio_bytes": 8157,
     "adapters_count": 20,
@@ -1240,16 +1240,16 @@
       "MAGIC": 826425668,
       "VERSION": 1,
       "SIZE": 140,
-      "ABI_HASH_0": 954288123,
-      "ABI_HASH_1": 46720366,
-      "ABI_HASH_2": 1479199650,
-      "ABI_HASH_3": 2479001273,
-      "ABI_HASH_4": 3766082407,
-      "ABI_HASH_5": 3006430988,
-      "ABI_HASH_6": 3137995349,
-      "ABI_HASH_7": 3038625476,
+      "ABI_HASH_0": 1294128404,
+      "ABI_HASH_1": 2548716889,
+      "ABI_HASH_2": 557349002,
+      "ABI_HASH_3": 4059237350,
+      "ABI_HASH_4": 1101312577,
+      "ABI_HASH_5": 958212446,
+      "ABI_HASH_6": 572497841,
+      "ABI_HASH_7": 2689128167,
       "HELPER_ABI_VERSION": 1,
-      "SIZEOF_CPU": 391600,
+      "SIZEOF_CPU": 506288,
       "OFF_D": 0,
       "OFF_A": 32,
       "OFF_PC": 64,
@@ -1263,18 +1263,18 @@
       "OFF_IO_TX": 65624,
       "OFF_IO_SERIAL_CONTROL": 65627,
       "OFF_PAD_BUTTONS": 65630,
-      "OFF_FAULT": 391588,
-      "OFF_FAULT_ADDRESS": 391592,
-      "OFF_REASON": 391596,
-      "OFF_INSTRUCTION_CYCLES": 391576,
-      "OFF_Z80_DIVIDER": 391580,
-      "OFF_STEPS": 391536,
-      "OFF_CYCLES": 391544,
-      "OFF_MASTER_CYCLES": 391552,
-      "OFF_INTERRUPTS": 391560,
-      "OFF_HALTED": 391584,
-      "OFF_ROM": 391524,
-      "OFF_ROM_SIZE": 391528,
+      "OFF_FAULT": 506276,
+      "OFF_FAULT_ADDRESS": 506280,
+      "OFF_REASON": 506284,
+      "OFF_INSTRUCTION_CYCLES": 506264,
+      "OFF_Z80_DIVIDER": 506268,
+      "OFF_STEPS": 506224,
+      "OFF_CYCLES": 506232,
+      "OFF_MASTER_CYCLES": 506240,
+      "OFF_INTERRUPTS": 506248,
+      "OFF_HALTED": 506272,
+      "OFF_ROM": 506212,
+      "OFF_ROM_SIZE": 506216,
       "OFF_VDP": 65640,
       "OFF_VDP_REGISTERS": 65640,
       "OFF_VDP_VRAM": 65664,
@@ -1369,16 +1369,16 @@
       "ADDR_CPU": 380072,
       "ADDR_RAM": 380150,
       "ADDR_Z80_RAM": 741952,
-      "ADDR_ROM": 19205464,
+      "ADDR_ROM": 19320152,
       "ADDR_SAVE_BUFFER": 117920,
       "ADDR_VDP_VRAM": 445736,
       "ADDR_VDP_CRAM": 511272,
       "ADDR_VDP_VSRAM": 511400,
       "ADDR_VDP_FRAME": 511536,
-      "ADDR_GAME_TABLE": 789872,
-      "ADDR_ABI": 789296
+      "ADDR_GAME_TABLE": 904560,
+      "ADDR_ABI": 903984
     },
-    "abi_hash": "fb47e1386ee5c802a2cb2a58b98ec29367db79e00c7f32b355020abbc4be1db5",
+    "abi_hash": "14d5224d5955ea978a783821e60bf3f141b2a4415e291d39b19f1f22e7d648a0",
     "hash_verified": true
   },
   "checks": {
@@ -1402,7 +1402,7 @@
         "emcc",
         "--version"
       ],
-      "seconds": 0.31,
+      "seconds": 0.27,
       "returncode": 0
     },
     {
@@ -1425,7 +1425,7 @@
         "-o",
         "<build>/obj/runtime.o"
       ],
-      "seconds": 1.79,
+      "seconds": 2.66,
       "returncode": 0
     },
     {
@@ -1440,7 +1440,7 @@
         "-o",
         "<build>/obj/audio.o"
       ],
-      "seconds": 1.12,
+      "seconds": 1.36,
       "returncode": 0
     },
     {
@@ -1467,7 +1467,7 @@
         "-o",
         "<build>/runtime.wasm"
       ],
-      "seconds": 1.24,
+      "seconds": 1.6,
       "returncode": 0
     },
     {
@@ -1486,7 +1486,7 @@
         "-o",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.14,
+      "seconds": 0.18,
       "returncode": 0
     },
     {
@@ -1510,7 +1510,7 @@
         "<build>/stub_game.wasm",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.13,
+      "seconds": 0.16,
       "returncode": 0
     },
     {
@@ -1520,7 +1520,7 @@
         "<build>/dump_abi.mjs",
         "<build>/runtime.wasm"
       ],
-      "seconds": 0.16,
+      "seconds": 0.17,
       "returncode": 0
     },
     {
@@ -1547,7 +1547,7 @@
         "-o",
         "<build>/runtime.determinism-2.wasm"
       ],
-      "seconds": 1.09,
+      "seconds": 1.2,
       "returncode": 0
     }
   ],

@@ -3,8 +3,8 @@
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "runtime_file": "dune-runtime-v2.c",
-  "runtime_sha256": "e47a4cae5d5235851a2d1b12269ab38ef23c969aa37b5314250fe1d6c8436b30",
-  "runtime_bytes": 129922,
+  "runtime_sha256": "60933079dd72a9ca0919a1e541a5709fe59ea81f3a63e94ab3109298cdd870d3",
+  "runtime_bytes": 129923,
   "window_title": "ReArrakis  Dune: The Battle for Arrakis",
   "shipped_core_sha256": "d7c8406616337c2c95466e7ac86afc963a60aeb0730399a9722c2bed7ebbd123",
   "shipped_core_bytes": 20417216,
@@ -14,8 +14,8 @@
   "baseline_name": "vendor/rearrakis/build/dune-base.c (external, player-supplied)",
   "generated_prefix_sha256": "f7c9e0c4e1bee43c6c8cdb0d88151a9e4f061731ce47ba10536a10e85775322a",
   "generated_prefix_bytes": 180,
-  "full_preamble_sha256": "4d6181fd0091dab7bd8f86dd4eba4f75470b95187f0c5341f2ca1fb9a1f9b306",
-  "full_preamble_bytes": 130103,
+  "full_preamble_sha256": "fbd75ae5e00f524763864e224abaa99e17e4d2f213a740c3fe0beb3540ced0b3",
+  "full_preamble_bytes": 130104,
   "preamble_note": "Generated core prefix = generated_prefix (3 emitter lines) + this runtime file + '\\n'; the marker and everything after it are game data.",
   "savestate": {
     "format": "DSAV",
@@ -38,12 +38,12 @@
     "cli.py": "dbcb0720b1d2d5b83a3196650d143b7b11a89e5f8e18ea15132ede232acf1373",
     "emit.py": "55894f7d30501796d192acb5ed3118a24044d36073b34e68e3355d682ff0991c"
   },
-  "vendor_source_manifest_sha256": "d13d4f95f9711e0392d72f41c67d7b3687e9573c13f77f2b608fa19c13e565c2",
+  "vendor_source_manifest_sha256": "fe0a145610b0b353282d516a4bab626caadbd8d9f2fb2a3b5f534c8d0764e645",
   "adapters": {
     "dir": "adapters",
     "manifest": "adapters/manifest.json",
     "count": 20,
-    "bytes": 224916,
+    "bytes": 225335,
     "files": [
       {
         "name": "em_web_audio_levels.h",
@@ -62,8 +62,8 @@
       },
       {
         "name": "em_web_camera.h",
-        "bytes": 15006,
-        "sha256": "137d6f2a272c99e0a35e7faf294a041337096eaafd972bcc057753f10e6cedf0"
+        "bytes": 15425,
+        "sha256": "37ca92549623f22589b9373a5aa9444686cf310c744cc0a2bc1bbd38d1932507"
       },
       {
         "name": "em_web_campaign.h",

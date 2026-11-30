@@ -44,6 +44,8 @@ function initialPointerKind(){return window.matchMedia?.('(pointer: coarse)').ma
 const panInertia=new PanInertia();
 const counters={taps:0,selectRequests:0,commandRequests:0,panEvents:0,zooms:0,placementDrags:0,edgePans:0,clearRequests:0,bRequests:0};
 const orderFeedback=new OrderFeedback({canvas,anchoredSpecial:!legacyMode});
+// Read-only handle for visual regression/diagnostic screenshots (no game input).
+window.__DUNE_ORDER_FEEDBACK__=orderFeedback;
 const platform=browserFeatures();
 const fullscreenDisplay=window.matchMedia?.('(display-mode: fullscreen)');
 function syncFullscreenControl(){const visible=!!art?.ready&&showFullscreenControl({state:platform.snapshot(),displayFullscreen:!!fullscreenDisplay?.matches}),mode=visible?'visible':'hidden';if(fullscreenButton.hidden===visible)fullscreenButton.hidden=!visible;if(document.body.dataset.fullscreenControl!==mode)document.body.dataset.fullscreenControl=mode;}
@@ -102,7 +104,7 @@ const targetMode=new PlacementMode({
  cancelPlacement:()=>Module._dune_web_placement_cancel?.(),
  confirmPower:(x,y,identity,w)=>{const fresh=nativeJSON('_dune_web_actions_debug');if(!samePower(identity,powerIdentity(fresh)))return 0;const token=Module._dune_web_actor_capture?.();if(!token)return 0;counters.commandRequests++;return Module._dune_web_command_world?.(w.x,w.y,token)??0;},
  cancelPower:()=>Module._dune_web_clear_selection?.(),
- onChange:s=>{orderFeedback.setTargetPreview?.(s.mode==='power'?s.target:null);renderTargetActions(s);},
+ onChange:s=>{orderFeedback.setTargetPreview?.(s.active?s.target:null);renderTargetActions(s);},
 });
 function selectMapObject(x,y){
  const hit=nativeJSON('_dune_web_target_screen',x,y),previous=pendingReadyYard;pendingReadyYard=null;counters.selectRequests++;

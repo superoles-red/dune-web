@@ -3,7 +3,7 @@
   "license": "MIT",
   "description": "Browser host/input adapters of this port. Code only: no ROM bytes, no translated game instructions. Included by the pinned runtime preamble.",
   "count": 20,
-  "bytes": 224916,
+  "bytes": 225335,
   "files": [
     {
       "name": "em_web_audio_levels.h",
@@ -22,8 +22,8 @@
     },
     {
       "name": "em_web_camera.h",
-      "bytes": 15006,
-      "sha256": "137d6f2a272c99e0a35e7faf294a041337096eaafd972bcc057753f10e6cedf0"
+      "bytes": 15425,
+      "sha256": "37ca92549623f22589b9373a5aa9444686cf310c744cc0a2bc1bbd38d1932507"
     },
     {
       "name": "em_web_campaign.h",

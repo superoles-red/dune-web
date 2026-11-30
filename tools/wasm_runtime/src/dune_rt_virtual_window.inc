@@ -23,7 +23,7 @@
  *
  * ABI: this file adds exports only.  It does not add data segments to the ABI
  * descriptor, change ``DuneSaveState`` or touch any game/CPU state, so the
- * descriptor hash (``fb47e138...``) and the DSAV v2 layout are unchanged.
+ * descriptor hash (``14d5224d...``) and the DSAV v2 layout are unchanged.
  */
 #ifndef DUNE_RT_VIRTUAL_WINDOW_INC
 #define DUNE_RT_VIRTUAL_WINDOW_INC

@@ -107,7 +107,7 @@ void *genesis_ymfm_load_state(const uint8_t *bytes, size_t size);
 #endif
 #endif
 
-enum { AUDIO_RATE=48000, AUDIO_RING_FRAMES=4096, AUDIO_WAV_FRAMES=1024 };
+enum { AUDIO_RATE=48000, AUDIO_RING_FRAMES=32768, AUDIO_WAV_FRAMES=1024 };
 typedef struct {
     void *fm;
     FILE *wav;

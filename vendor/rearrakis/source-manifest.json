@@ -25,8 +25,8 @@
       "sha256": "f7bd5bebd1fc6e48a3e5232f1b969411bd1631af7c15ebe87968f336dbb07281"
     },
     "genesis_recompiler/audio_state.h": {
-      "bytes": 493,
-      "sha256": "2d76a6278e5ff49854373e8b30a7665b73cde1b5a0d6d928da39506e77672de3"
+      "bytes": 494,
+      "sha256": "5bf32bf41520ecfac68bbc1988cf010b6cef0bdb576a9a9942798d2dc1a99128"
     },
     "genesis_recompiler/audio_stub.h": {
       "bytes": 579,

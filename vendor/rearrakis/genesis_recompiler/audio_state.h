@@ -1,7 +1,7 @@
 #ifndef GENESIS_AUDIO_STATE_H
 #define GENESIS_AUDIO_STATE_H
 #include "audio_backend.h"
-enum { AUDIO_RATE=48000, AUDIO_RING_FRAMES=4096, AUDIO_WAV_FRAMES=1024 };
+enum { AUDIO_RATE=48000, AUDIO_RING_FRAMES=32768, AUDIO_WAV_FRAMES=1024 };
 typedef struct {
     void *fm;
     FILE *wav;

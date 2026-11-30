@@ -495,6 +495,61 @@ export class GameInterface {
   if(level>0&&(this.state[kind]===0||this.state[kind]===false))this.input(2,row);
   this.refreshAudioLabels();this.uiSound();return true;
  }
+ creditsText(){
+  const ru=!!this.art.language?.russian;
+  return ru?{
+   title:'БЛАГОДАРНОСТИ',
+   intro:'Спасибо всем, кто сделал возможными эту игру и её браузерный порт.',
+   sections:[
+    ['ДВИЖОК И ИНСТРУМЕНТЫ',['ReArrakis — kruzeman и участники RROP (MIT)','andvolodko/dune2-sega-web — веб-версия, ставшая основой интерфейса','YMFM — Aaron Giles (FM-синтез)','Pyodide и Emscripten/LLVM — сборка игры прямо в браузере']],
+    ['РУССКАЯ ПРЕЗЕНТАЦИЯ',['Shedevr, 2003: Дмитрий «Димок» Авилов, Олег «Amorphous» Аксенов, STUDIO GRAND, Valentin Kozin, Dead Moroz — русский шрифт, командная графика и справочные материалы.']],
+    ['ПОРТ И ТЕСТИРОВАНИЕ',['BYOP-адаптация — superoles-red','Спасибо всем, кто тестировал игру на реальных устройствах и присылал отчёты.']]
+   ],close:'ЗАКРЫТЬ',footer:'СПАСИБО ЗА ИГРУ!'
+  }:{
+   title:'CREDITS',
+   intro:'Thank you to everyone who made this game and its browser port possible.',
+   sections:[
+    ['ENGINE AND TOOLS',['ReArrakis — kruzeman and RROP contributors (MIT)','andvolodko/dune2-sega-web — the web version that became our interface foundation','YMFM — Aaron Giles (FM synthesis)','Pyodide and Emscripten/LLVM — building the game in the browser']],
+    ['RUSSIAN PRESENTATION',['Shedevr, 2003: Dmitry "Dimok" Avilov, Oleg "Amorphous" Aksenov, STUDIO GRAND, Valentin Kozin, Dead Moroz — Russian font, command graphics and reference material.']],
+    ['PORT AND TESTING',['BYOP adaptation — superoles-red','Thanks to everyone who tested the game on real devices and sent reports.']]
+   ],close:'CLOSE',footer:'THANK YOU FOR PLAYING!'
+  };
+ }
+ openCredits(){
+  if(!this.creditsStyle){
+   const style=document.createElement('style');style.id='credits-style';style.textContent=`
+    .credits-overlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:#000c;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:hidden}
+    .credits-overlay[hidden]{display:none}
+    .credits-box{width:min(560px,100%);max-height:min(86vh,760px);overflow:auto;background:#141416f2;border:2px solid #9393b6;padding:18px 18px 14px;color:#e2e2de;font:13px/1.45 ui-monospace,monospace;box-shadow:0 8px 30px #000b;overscroll-behavior:contain}
+    .credits-box h2{margin:0 0 8px;font:bold 18px/1.2 monospace;letter-spacing:2px;text-align:center;color:#fff}
+    .credits-box h3{margin:16px 0 6px;font:bold 12px/1.2 monospace;letter-spacing:1px;color:#b9b9d4}
+    .credits-box ul{margin:0;padding-left:18px}
+    .credits-box li{margin:0 0 4px;color:#d6d6e2}
+    .credits-intro{margin:0 0 4px;color:#c8c8d8}
+    .credits-thanks{margin:16px 0 12px;text-align:center;font-weight:bold;letter-spacing:1px;color:#efd6b0}
+    .credits-close{display:block;width:100%;min-height:48px;margin-top:4px;background:#191b1d;color:#e2e2de;border:1px solid #8b8b84;font:bold 14px monospace;letter-spacing:1px}
+   `;document.head.append(style);this.creditsStyle=style;
+  }
+  if(!this.creditsOverlay){
+   const text=this.creditsText(),wrap=document.createElement('section');
+   wrap.id='credits-overlay';wrap.className='credits-overlay';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-label',text.title);
+   const box=document.createElement('div');box.className='credits-box';
+   const head=document.createElement('h2');head.textContent=text.title;box.append(head);
+   const intro=document.createElement('p');intro.className='credits-intro';intro.textContent=text.intro;box.append(intro);
+   for(const [heading,lines] of text.sections){const h=document.createElement('h3');h.textContent=heading;box.append(h);const ul=document.createElement('ul');for(const line of lines){const li=document.createElement('li');li.textContent=line;ul.append(li);}box.append(ul);}
+   const foot=document.createElement('p');foot.className='credits-thanks';foot.textContent=text.footer;box.append(foot);
+   const close=document.createElement('button');close.type='button';close.className='credits-close';close.textContent=text.close;close.addEventListener('click',()=>this.closeCredits());box.append(close);
+   wrap.append(box);document.body.append(wrap);
+   this.creditsOverlay=wrap;this.creditsClose=close;
+   this.creditsKey=e=>{if(e.key==='Escape'){e.preventDefault();this.closeCredits();}};
+  }
+  this.creditsOverlay.hidden=false;this.creditsClose.focus?.({preventScroll:true});document.addEventListener('keydown',this.creditsKey);
+  return true;
+ }
+ closeCredits(){
+  if(!this.creditsOverlay)return false;
+  this.creditsOverlay.hidden=true;document.removeEventListener('keydown',this.creditsKey);return true;
+ }
  showNative(s,pending=false){
   const scene=s.scene,key=[scene,s.inputKind,s.inputReady,s.presentationFullFrame,s.presentationPhase,s.confirmStyle,s.houseId,s.optionsInGame,(s.choiceLabels||[]).join(','),terminal(s),pending].join(':');
   if(key!==this.lastNativeKey){this.lastNativeKey=key;this.clear('native',TITLE[scene]||'DUNE');this.element.dataset.scene=scene;
@@ -503,6 +558,7 @@ export class GameInterface {
     for(const row of [0,1]){const v=this.button('',()=>this.cycleAudio(row),{...opts,id:'option-'+row});this.optionViews.set(row,v.view);}
     this.button('LANGUAGES',()=>this.openLanguages(),{...opts,id:'open-languages',feedback:true});
     this.button('HOW TO PLAY?',()=>this.openControls(),{...opts,id:'open-controls',feedback:true});
+    this.button('CREDITS',()=>this.openCredits(),{...opts,id:'open-credits'});
     if(this.platform)this.button('FILES & OFFLINE',()=>this.openPlatform(),{...opts,id:'open-platform',feedback:true});
     if(scene==='options'&&!s.optionsInGame&&this.platform){
      this.supportButton=this.button('SUPPORT',null,{id:'open-support',disabled:true},this.shell).button;

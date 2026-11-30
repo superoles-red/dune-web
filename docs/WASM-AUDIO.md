@@ -117,7 +117,7 @@ packaging step.
 ## 3. Path-A runtime audio exports
 
 `runtime/dune-runtime-v2.c` already contains the whole native audio stack
-(ymfm YM2612, PSG, 48 kHz stereo ring `AUDIO_RING_FRAMES=4096`, DC filter, peak
+(ymfm YM2612, PSG, 48 kHz stereo ring `AUDIO_RING_FRAMES=32768`, DC filter, peak
 telemetry, `audio_sync()` called from `machine_advance` when
 `audio_mode == AUDIO_ON`).  Path A only needed the SDL-side controls replaced.
 
@@ -129,7 +129,7 @@ telemetry, `audio_sync()` called from `machine_advance` when
 | `dune_rt_set_audio_mode` | `(i32 mode) -> i32` | switch mode; `3` lazily calls `audio_init()` and turns on ring playback (this also starts `z80_tick`, i.e. the real Z80 driver) |
 | `dune_rt_audio_pop` | `(i32 ptr, i32 frames) -> i32` | drain up to `frames` interleaved i16 stereo frames into runtime memory |
 | `dune_rt_audio_available` | `() -> i32` | frames currently in the ring |
-| `dune_rt_audio_rate` / `dune_rt_audio_ring_frames` | `() -> i32` | 48000 / 4096 |
+| `dune_rt_audio_rate` / `dune_rt_audio_ring_frames` | `() -> i32` | 48000 / 32768 |
 | `dune_rt_audio_peak` / `dune_rt_audio_frames` / `dune_rt_audio_reset_peak` | telemetry | peak \|sample\|, total generated frames |
 | `dune_rt_audio_reset` | `() -> void` | drop queued output after save load / visibility change |
 
@@ -165,7 +165,7 @@ when the staging matches).  Nothing shared is modified.
 ## 4. Host bridge (`web/host/audio.mjs` + `web/host/audio-worklet.js`)
 
 ```
-machine_advance() ──audio_sync()──► YM2612+PSG → 48 kHz i16 stereo ring (4096 fr)
+machine_advance() ──audio_sync()──► YM2612+PSG → 48 kHz i16 stereo ring (32768 fr)
         ▲                                              │
         │ dune_rt_machine_step()                       │ dune_rt_audio_pop(ptr, n)
         │                                              ▼
