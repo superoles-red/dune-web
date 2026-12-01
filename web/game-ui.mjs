@@ -437,7 +437,11 @@ export class GameInterface {
  update(state,camera,building){
   if(state?.titleLicenseReady)this.creditsUnlocked=true;
   this.updateEpoch++;this.state=state||{};const s=this.state;
-  const supportVisible=this.view==='home'||this.view==='platform'||(this.view==='native'&&(s.scene==='pause'||s.scene==='options'));
+  // SUPPORT lives in the top-right corner on the frontend screens. The in-game
+  // PAUSE header paints the full "PAUSE / HOUSE - MISSION N" caption row there,
+  // so a fixed corner button covered the end of the subtitle (the reference old
+  // build has no SUPPORT control on pause either). Keep pause clean.
+  const supportVisible=this.view==='home'||this.view==='platform'||(this.view==='native'&&s.scene==='options');
   if(this.homeSupportButton)this.homeSupportButton.hidden=!supportVisible;this.tutorial?.setSuspended?.(this.trainingMode&&this.view==='native'&&(s.scene==='pause'||['pause','map'].includes(this.pendingScreen?.target)));if(this.isReady()){this.Module._dune_web_frontend_hold?.(this.view==='native'?0:1);const nativeRequest=this.pendingScreen;const frontendAudio=!nativeRequest||nativeRequest.kind==='frontend'||nativeRequest.kind==='route'&&['main','options'].includes(nativeRequest.target);this.Module._dune_web_frontend_audio?.(frontendAudio&&(this.view!=='native'||s.houseId===-1&&['boot','title','main','options'].includes(s.scene))?1:0);}
   const campaignRun=!this.demoMode&&!this.trainingMode&&!this.creditsReplay;
   if(s.outcomeSeq>this.lastOutcome){this.lastOutcome=s.outcomeSeq;if(campaignRun&&s.outcome==='victory'&&validHouse(s.outcomeHouse)&&validMission(s.outcomeMission)){if(!this.store.complete(s.outcomeHouse,s.outcomeMission))this.tell('Прогресс пока хранится в памяти: запись недоступна');}if(s.outcome==='defeat'&&campaignRun)this.store.finish(s.outcomeHouse,s.outcomeMission);if(s.outcome==='victory'||s.outcome==='defeat')this.activeRun=null;}

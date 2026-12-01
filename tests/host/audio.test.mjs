@@ -186,6 +186,23 @@ window.__audioTest = async () => {
     await yieldToLoop();
     return audio.stats();
   };
+  // The host pumps PCM in tight chunks while the worklet consumes on the
+  // render clock. A save/load flush empties both rings, and a short step
+  // window can end before the device clock has drained enough for the host to
+  // post the first packet again (the live game self-heals in ~150-200 ms).
+  // Wait for the measured window to actually contain audio instead of reading
+  // a transient zero, which made this test flaky (2/6 runs).
+  const settleAudio = async (minFrames = 2048, limitMs = 5000) => {
+    const until = performance.now() + limitMs;
+    let stats = audio.stats();
+    while (stats.frames < minFrames && performance.now() < until && !host.fault) {
+      host.advanceSteps(8192);
+      audio.pump({ maxChunks: 64 });
+      await yieldToLoop();
+      stats = audio.stats();
+    }
+    return stats;
+  };
   // Boot logos -> title -> main menu (~30M 68000 instructions in the ROM).
   const title = await runUntil(30_000_000);
   phases.title = title;
@@ -197,16 +214,16 @@ window.__audioTest = async () => {
   const loaded = host.loadState(save);
   audio.flush();
   audio.resetPeak();
-  const afterLoad = await runUntil(host.metrics.instructions + 2_000_000);
+  const afterLoad = await settleAudio(2048);
   phases.afterLoad = afterLoad;
   // Independent music/SFX levels: 0 mutes both, 100 restores.
   audio.setLevels(0, 0);
   audio.resetPeak();
-  const muted = await runUntil(host.metrics.instructions + 2_000_000);
+  const muted = await settleAudio(2048);
   phases.muted = muted;
   audio.setLevels(100, 100);
   audio.resetPeak();
-  const restored = await runUntil(host.metrics.instructions + 2_000_000);
+  const restored = await settleAudio(2048);
   phases.restored = restored;
   audio.setLevels(100, 100);
   return {
@@ -249,7 +266,10 @@ if (!rom) {
     assert.equal(build.z80.variants, 3095, 'game.wasm must carry the real Z80 program');
     cpSync(runtime.path, path.join(httpDir, 'runtime.wasm'));
     // game.wasm was built directly into httpDir; copy the ROM next to it.
-    cpSync(rom, path.join(httpDir, 'rom.gen'));
+    // DUNE_ROM may already point at that exact path (the gate does this), and
+    // cpSync refuses to copy a file onto itself.
+    const romCopy = path.join(httpDir, 'rom.gen');
+    if (path.resolve(rom) !== path.resolve(romCopy)) cpSync(rom, romCopy);
     const pagePath = path.join(httpDir, 'audio-test.html');
     writeFileSync(pagePath, pageHtml());
     writeFileSync(path.join(RESULT_DIR, 'audio-test.page.html'), pageHtml());

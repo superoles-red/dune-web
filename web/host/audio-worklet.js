@@ -78,14 +78,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
         for (let i = 0; i < frames; i += 1) this.#push(pcm, i);
       }
       this.frames += frames;
-      this.sinceReport += frames;
-      if (this.sinceReport >= REPORT_EVERY_FRAMES) {
-        this.sinceReport = 0;
-        this.port.postMessage({
-          type: 'stats', frames: this.frames, underruns: this.underruns,
-          overflow: this.overflow, queued: this.count, sampleRate,
-        });
-      }
+      this.#tick(frames);
       return;
     }
     if (message.type === 'flush') { this.reset(); return; }
@@ -93,6 +86,24 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       this.playing = !!message.value;
       if (!this.playing) this.reset();
     }
+  }
+
+  #report() {
+    this.sinceReport = 0;
+    this.port.postMessage({
+      type: 'stats', frames: this.frames, underruns: this.underruns,
+      overflow: this.overflow, queued: this.count, sampleRate,
+    });
+  }
+
+  // The host throttles PCM posting by the queue depth it last heard about. If
+  // stats are only sent when new PCM arrives, a full queue stops the stats and
+  // the host waits forever: audio died after a burst or a save/load. Report on
+  // the render clock too, so the queue depth keeps flowing back even when the
+  // host has paused posting.
+  #tick(frames) {
+    this.sinceReport += frames;
+    if (this.sinceReport >= REPORT_EVERY_FRAMES) this.#report();
   }
 
   #push(pcm, index) {
@@ -108,6 +119,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
     const left = output[0];
     const right = output[1] || output[0];
     const total = left.length;
+    this.#tick(total);
     if (!this.playing) {
       left.fill(0);
       if (right !== left) right.fill(0);
@@ -117,6 +129,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       if (this.count < PRIME_FRAMES) {
         left.fill(0);
         if (right !== left) right.fill(0);
+        this.#tick(total);
         return true;
       }
       this.primed = true;

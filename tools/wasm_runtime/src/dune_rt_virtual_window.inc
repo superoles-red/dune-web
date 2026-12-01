@@ -170,6 +170,29 @@ static unsigned dune_expanded_frame_height = 0;
    device pixels (phones, like the old engine canvas). 0 = automatic. */
 static double dune_expanded_output_divisor = 0.0;
 
+/* Re-centre the adapted map camera from the native camera before the next world
+ * frame.  The pinned engine invalidates DuneView::camera_valid inside its
+ * non-adapted SDL draw whenever a menu/transition screen is shown, so the
+ * adapted camera is re-initialised from the native camera each time the world
+ * is re-entered.  Path A never runs that draw, so the host calls this on every
+ * non-world -> world presentation transition (mission start, return from
+ * pause/options/building, next mission).  Without it the first expanded frame
+ * of a mission reused a camera captured during the boot/menu frames (usually
+ * 0,0), which put the mission map off-screen — the black map regression on the
+ * phone.  Presentation only: no game state is touched. */
+EMSCRIPTEN_KEEPALIVE void dune_web_reset_view_camera(void) {
+    em_host.dune_view.camera_valid = 0;
+    em_host.dune_view.pointer_valid = 0;
+    em_host.dune_view.frame = UINT64_MAX;
+    em_host.last_frame = UINT64_MAX;
+    /* The JS host offsets the whole canvas by the published sub-pixel camera
+       remainder.  That remainder belongs to the adapter's published camera, so
+       invalidate it too: otherwise the stale remainder of the previous panned
+       camera survives the re-centre and shifts the fresh map/flyover frame by
+       the old pan distance. */
+    em_camera_valid = 0;
+}
+
 EMSCRIPTEN_KEEPALIVE void dune_web_set_expanded_output_divisor(double divisor) {
     /* -1 is the old SDL presentation mode: the frame is the world raster itself
        (output scale = layout.world_scale) and the browser GPU scales it to the

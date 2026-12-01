@@ -9,6 +9,7 @@
 // start, audio) is the real code path that Safari runs.
 //
 //   node tests/browser/webkit-legacy.mjs
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +22,27 @@ const ROM = process.env.DUNE_ROM || '/Users/oleskarpov/Downloads/Dune - The Batt
 const OUT = path.join(ROOT, 'test-results', 'webkit');
 fs.mkdirSync(OUT, { recursive: true });
 if (!fs.existsSync(WEBKIT)) { console.log('webkit-legacy SKIPPED: no WebKit binary'); process.exit(0); }
-const game = fs.readFileSync(path.join(ROOT, '.local/wasm-full/game.wasm'));
+// Use the core built for the current runtime. `.local/wasm-full/game.wasm` is a
+// stale pre-reticle/audio build (different SHA) and makes the stub boot report
+// "cached core belongs to an older runtime"; prefer the freshly built cores and
+// verify the SHA against the shipped reference.
 const reference = JSON.parse(fs.readFileSync(path.join(ROOT, 'web/reference.json'), 'utf8'));
+const CORE_CANDIDATES = [
+  process.env.HOST_GAME,
+  path.join(ROOT, '.local/verify/build/game.wasm'),
+  path.join(ROOT, '.local/wasm-z80/http/game.wasm'),
+  path.join(ROOT, '.local/host-build/game.wasm'),
+  path.join(ROOT, '.local/wasm-full/game.wasm'),
+].filter(Boolean).filter((candidate) => fs.existsSync(candidate));
+const gamePath = CORE_CANDIDATES.find((candidate) =>
+  crypto.createHash('sha256').update(fs.readFileSync(candidate)).digest('hex') === reference.expected_game_sha256);
+if (!gamePath) {
+  console.log('webkit-legacy SKIPPED: no local game.wasm matching reference.json '
+    + `(${reference.expected_game_sha256.slice(0, 12)}…); checked: ${CORE_CANDIDATES.join(', ')}`);
+  process.exit(0);
+}
+const game = fs.readFileSync(gamePath);
+console.log('webkit core:', gamePath);
 const coreB64 = game.toString('base64');
 const bootSource = fs.readFileSync(path.join(ROOT, 'web/byop-boot.mjs'), 'utf8');
 const problems = [];
@@ -106,10 +126,34 @@ try {
     if (await page.evaluate(() => window.__DUNE_UI__?.state?.activeRunArmed)) { armed = true; break; }
   }
   await page.waitForTimeout(2500);
-  const final = await page.evaluate(() => ({ scene: window.__DUNE_UI__?.state?.scene, armed: window.__DUNE_UI__?.state?.activeRunArmed, cursorHidden: window.__DUNE_HOST?.cameraDebug?.()?.cursorHidden, audio: window.__DUNE_HOST?.audio ? { enabled: window.__DUNE_HOST.audio.enabled, state: window.__DUNE_HOST.audio.context?.state ?? null } : null, errors: (window.__DUNE_ERRORS__ || []).length }));
+  const final = await page.evaluate(() => {
+    const host = window.__DUNE_HOST; const canvas = document.getElementById('canvas'); const rect = canvas.getBoundingClientRect();
+    const camera = host?.cameraDebug?.() || null;
+    const presentation = host?.presentation;
+    // The reference presentation on the map is the full-screen adapted world
+    // raster, not a letterboxed native 320x224 band (the phone regression that
+    // also affected WebKit/iOS).
+    const expectedW = Math.round(rect.width * Math.min(devicePixelRatio || 1, 3));
+    const expectedH = Math.round(rect.height * Math.min(devicePixelRatio || 1, 3));
+    return {
+      scene: window.__DUNE_UI__?.state?.scene, armed: window.__DUNE_UI__?.state?.activeRunArmed,
+      presentation, canvas: { w: canvas.width, h: canvas.height, expectedW, expectedH },
+      camera: camera ? { cameraX: camera.cameraX, cameraY: camera.cameraY, nativeCameraX: camera.nativeCameraX, nativeCameraY: camera.nativeCameraY } : null,
+      cursorHidden: camera?.cursorHidden,
+      audio: window.__DUNE_HOST?.audio ? { enabled: window.__DUNE_HOST.audio.enabled, state: window.__DUNE_HOST.audio.context?.state ?? null } : null,
+      errors: (window.__DUNE_ERRORS__ || []).length,
+    };
+  });
   console.log('final:', JSON.stringify(final));
   await page.screenshot({ path: path.join(OUT, '03-map.png') });
   if (!armed) note('mission did not become armed in WebKit');
+  if (final.scene === 'map' && final.presentation !== 'expanded') note('WebKit map is not the expanded presentation: ' + final.presentation);
+  if (final.scene === 'map' && (Math.abs(final.canvas.w - final.canvas.expectedW) > 4 || Math.abs(final.canvas.h - final.canvas.expectedH) > 4)) {
+    note(`WebKit canvas backing ${final.canvas.w}x${final.canvas.h} != ${final.canvas.expectedW}x${final.canvas.expectedH}`);
+  }
+  if (final.scene === 'map' && final.camera && (Math.abs(final.camera.cameraX - final.camera.nativeCameraX) > 2 || Math.abs(final.camera.cameraY - final.camera.nativeCameraY) > 2)) {
+    note('WebKit map camera is not centred on the native camera: ' + JSON.stringify(final.camera));
+  }
   fs.writeFileSync(path.join(OUT, 'webkit.json'), JSON.stringify({ ok: problems.length === 0, problems, home, houses, dialog, final, logs: logs.slice(0, 12) }, null, 2));
   console.log(problems.length === 0 ? 'WEBKIT-LEGACY OK' : 'WEBKIT-LEGACY FAILED');
 } catch (error) {

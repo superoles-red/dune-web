@@ -320,6 +320,11 @@ export class DuneAudio {
 
   flush() {
     if (this.node) this.node.port.postMessage({ type: 'flush' });
+    // The worklet resets its ring on 'flush', but the host's cached queue depth
+    // only changes when the next 'stats' message arrives. Keeping the old value
+    // (often the full ring) makes pump() believe the device is still behind and
+    // it stops posting PCM forever: audio died after save/load and after pause.
+    this.workletStats.queued = 0;
     const exports = this.host?.exports;
     if (exports && typeof exports.dune_rt_audio_reset === 'function') {
       try { exports.dune_rt_audio_reset(); } catch { /* ignore */ }

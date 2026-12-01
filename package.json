@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Dune: The Battle for Arrakis (Sega Genesis, USA) \u2014 BYOP web port: bring your own ROM, the game core is recompiled in your browser.",
+  "description": "Dune: The Battle for Arrakis (Sega Genesis, USA) — BYOP web port: bring your own ROM, the game core is recompiled in your browser.",
   "scripts": {
     "test": "node --test tests/saves/*.test.mjs",
     "test:saves": "node --test tests/saves/*.test.mjs",
@@ -14,7 +14,9 @@
     "test:browser": "node tests/browser/ux.mjs",
     "test:input": "node --test 'tests/input/*.test.mjs'",
     "test:z80": "python3 -m unittest discover -s tests/wasm_z80",
-    "test:audio": "node --test tests/host/audio.test.mjs"
+    "test:audio": "node --test tests/host/audio.test.mjs",
+    "accept": "python3 tools/accept.py",
+    "accept:quick": "python3 tools/accept.py --quick"
   },
   "dependencies": {
     "pyodide": "0.28.3"

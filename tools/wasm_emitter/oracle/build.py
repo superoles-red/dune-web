@@ -101,6 +101,11 @@ def build_oracle(root: Path, baseline: Path, out_dir: Path,
         "-w",
         "-DDUNE_FAIL_MAP=%s" % json.dumps(str(fail_map)),
     ]
+    # The generated core includes runtime adapter headers (camera, audio
+    # levels, web host). Those live in runtime/ and runtime/adapters/, not next
+    # to the player-supplied baseline, so add them without requiring every
+    # caller to repeat the paths.
+    include_dirs = tuple(include_dirs) + (root / "runtime" / "adapters", root / "runtime")
     for include_dir in include_dirs:
         command += ["-I", str(include_dir)]
     command += [str(wrapper), "-o", str(binary), "-lm"]

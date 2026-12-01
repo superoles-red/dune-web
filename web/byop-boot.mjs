@@ -924,10 +924,13 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // uploads it to a physical-resolution canvas with drawImage. This is crisp
     // at every zoom (like the old SDL texture path) and does not resample the
     // world in software, so it stays fast.
+    //
+    // This is the reference presentation on every device, not only on phones:
+    // the old SDL build always uploaded the 320x224-equivalent world raster as
+    // a texture and nearest-scaled it to the CSS x DPR canvas, so desktop pixel
+    // art stays crisp instead of being bilinearly resampled (which made the
+    // desktop map visibly smoother than the old build).
     const dprForFrame = Math.min(globalThis.devicePixelRatio || 1, 3);
-    const canvasForFrame = document.getElementById('canvas');
-    const uiScaleGuess = Math.min((canvasForFrame?.clientWidth || innerWidth || 320) / 320, (canvasForFrame?.clientHeight || innerHeight || 224) / 224);
-    const phoneLike = dprForFrame >= 2 && uiScaleGuess < 2;
     const hidpiRequested = new URLSearchParams(location.search).has('hidpi');
     const hidpiFits = innerWidth * dprForFrame <= 4096 && innerHeight * dprForFrame <= 4096;
     if (hidpiRequested && hidpiFits) {
@@ -936,7 +939,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         host.setExpandedPhysical?.(false);
         window.__BYOP_HIDPI__ = 1 / dprForFrame;
       } catch (error) { console.warn('[byop] hidpi frame unavailable:', error.message); }
-    } else if (phoneLike) {
+    } else {
       try {
         host.exports.dune_web_set_expanded_output_divisor?.(-1);
         host.setExpandedPhysical?.(true);
@@ -1252,6 +1255,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // Frontend menus paint several large art canvases; keeping the emulated
     // native frame at a full 60 fps underneath makes those transitions stutter
     // on a phone. Menus only need a slow native backdrop; the map keeps 60 fps.
+    let worldPresented = false;
     const renderTimer = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host) return;
@@ -1260,13 +1264,28 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // every frame made the host flip between the expanded frame and the
       // native 320x224 frame; the canvas backing size changed with it, which is
       // exactly the 'old TV / extra pixels while swiping' the iPhone showed.
+      //
+      // The reference SDL engine presents the mission world through the adapted
+      // viewport exactly while the campaign adapter reports the world visible
+      // (`battlePresentation`) — that is the mission map AND the native
+      // victory/defeat flyover. Everything else is a plain native 320x224 frame.
+      // Forcing those scenes to 'native' letterboxed the map on a phone (the
+      // "обычный обрезанный экран" regression) and shrank the flyover planes
+      // instead of the full-screen adapted presentation the old build shows.
       const state = ui.state || {};
-      // Flyover/victory/defeat frames are native 320x224 full-screen sequences;
-      // presenting them through the expanded map path cropped them (the broken
-      // "planes on a cut screen" regression). Force native for those scenes.
-      const fullNative = !!state.battlePresentation || !!state.flyover || ['victory','defeat','results','ending','credits'].includes(state.scene);
-      const mapScene = ui.view === 'native' && state.scene === 'map' && !fullNative;
-      host.setPresentation?.(fullNative ? 'native' : mapScene ? 'expanded' : 'auto');
+      const world = ui.view === 'native' && (!!state.battlePresentation || state.scene === 'map');
+      if (world !== worldPresented) {
+        worldPresented = world;
+        // The reference engine re-centres the adapted camera from the native
+        // camera on every non-world -> world transition (its non-adapted draw
+        // invalidated the camera). Path A draws no non-adapted frames, so ask
+        // the runtime explicitly; otherwise the mission starts at the boot
+        // camera (0,0) and the map is off-screen.
+        if (world) {
+          try { host.exports?.dune_web_reset_view_camera?.(); } catch { /* older runtime */ }
+        }
+      }
+      host.setPresentation?.(world ? 'expanded' : 'auto');
     }, 250);
     window.addEventListener('beforeunload', () => clearInterval(renderTimer));
     const traceTimer = setInterval(() => {

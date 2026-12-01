@@ -67,29 +67,39 @@ try {
   page.on('pageerror', (error) => logs.push(`[pageerror] ${error.message}`));
 
   await page.goto(URL, { waitUntil: 'load', timeout: 60000 });
-  // The shell auto-starts the build as soon as a ROM is chosen.
-  await page.setInputFiles('#rom-input', ROM);
-  const waitResults = (count) => page.waitForFunction(
-    (n) => (window.__BUILD_RESULTS?.length || 0) >= n || (window.__BUILD_ERRORS?.length || 0) > 0,
-    count, { timeout: TIMEOUT_MS, polling: 1000 },
-  );
-  await waitResults(1);
-  const first = await page.evaluate(() => window.__BUILD_RESULTS?.[0] ?? null);
-  if (!first) throw new Error(`no result from the first build: ${JSON.stringify(await page.evaluate(() => window.__BUILD_ERRORS))}`);
-
-  // Reload and pick the same ROM again: the OPFS cache must answer instantly.
-  await page.reload({ waitUntil: 'load' });
-  await page.setInputFiles('#rom-input', ROM);
-  await waitResults(1);
-  const second = await page.evaluate(() => window.__BUILD_RESULTS?.[0] ?? null);
-
+  await page.waitForFunction(() => document.querySelector('#byop-rom'), null, { timeout: 60000 });
+  const firstStarted = Date.now();
+  await page.setInputFiles('#byop-rom', ROM);
+  await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT_MS, polling: 1000 });
+  const firstMs = Date.now() - firstStarted;
+  const first = await page.evaluate(() => ({
+    ready: window.__BYOP_READY__, sha: window.__BYOP_ROM_SHA__,
+    errors: (window.__DUNE_ERRORS__ || []).length,
+  }));
   await page.screenshot({ path: path.join(RESULT_DIR, 'smoke.png'), fullPage: true });
-  const report = { first, second, logs };
+
+  // A second launch must come from the OPFS/IndexedDB cache: no picker, no
+  // recompile. The shell restores the ROM itself after a reload.
+  const secondStarted = Date.now();
+  await page.reload({ waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT_MS, polling: 1000 });
+  const secondMs = Date.now() - secondStarted;
+  const second = await page.evaluate(() => ({
+    ready: window.__BYOP_READY__, sha: window.__BYOP_ROM_SHA__,
+    errors: (window.__DUNE_ERRORS__ || []).length,
+  }));
+
+  const report = { first, second, firstMs, secondMs, logs };
   fs.writeFileSync(path.join(RESULT_DIR, 'smoke.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ first, second }, null, 2));
-
-  if (!first.ok) throw new Error(`first build did not match the shipped core: ${first.output_sha256}`);
-  if (!second || !second.cached) throw new Error('second build was not served from the OPFS cache');
+  if (!first.ready) throw new Error('the shell never became ready after the ROM was chosen');
+  if (first.errors) throw new Error(`page reported ${first.errors} runtime errors on the first launch`);
+  if (!second.ready) throw new Error('the shell did not restore the ROM after reload');
+  if (second.errors) throw new Error(`page reported ${second.errors} runtime errors after reload`);
+  // A cached relaunch skips the in-browser recompile entirely, so it must be
+  // dramatically faster than the first launch, not just "ready".
+  const budget = Math.max(8000, Math.round(firstMs / 2));
+  if (!(secondMs < budget)) throw new Error(`cached relaunch took ${secondMs} ms (first ${firstMs} ms, budget ${budget} ms)`);
   console.log('smoke OK');
   process.exitCode = 0;
 } catch (error) {
