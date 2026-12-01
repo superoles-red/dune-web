@@ -30,7 +30,7 @@ const isFinale=scene=>scene==='ending'||scene==='credits';
 export class GameInterface {
  constructor({art,Module,storage,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture=()=>{},resolvePointerKind=kind=>kind}){
   Object.assign(this,{art,Module,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture});
-  this.store=new CampaignStore(storage);this.frame=new LiveNativeFrame();this.textFrame=new LiveNativeFrame();this.titleFrame=document.createElement('canvas');this.homeFrame=document.createElement('canvas');this.homeFrameValid=false;this.creditsUnlocked=false;this.state={};this.visibleNative={};this.view='home';this.selectedHouse=this.store.progress.lastHouse;
+  this.store=new CampaignStore(storage);this.frame=new LiveNativeFrame();this.textFrame=new LiveNativeFrame();this.titleFrame=document.createElement('canvas');this.homeFrame=document.createElement('canvas');this.homeFrameValid=false;this.state={};this.visibleNative={};this.view='home';this.selectedHouse=this.store.progress.lastHouse;
   this.bound=[];this.lastOutcome=0;this.activeRun=null;this.lastNativeKey='';this.lastText='';this.paintKey='';this.busy=false;this.nativeBusy=false;this.frontOrigin=null;this.sequence=0;this.optionViews=new Map();this.pendingScreen=null;this.demoMode=false;this.trainingMode=false;this.coldHomeVideo=true;this.homeVideoStarted=false;this.homeVideoProbeRevision=-1;this.displayed='home';this.waitingForFrame=false;this.updateEpoch=0;
   this.curtain=new ScreenTransition(art);this.dialog=new NativeConfirmation({art,feedback:()=>this.uiSound()});this.building=new BuildingInterface({art,Module,resumeAudio,confirmation:this.dialog,resolvePointerKind});
   this.element=document.createElement('section');this.element.id='scene-ui';this.element.className='native-screen';this.element.setAttribute('aria-label','Dune — меню');
@@ -435,7 +435,6 @@ export class GameInterface {
   this.curtain.cover().then(()=>{if(token!==this.sequence)return;this.showCompletion(h,m);this.render(performance.now());this.curtain.reveal();});
  }
  update(state,camera,building){
-  if(state?.titleLicenseReady)this.creditsUnlocked=true;
   this.updateEpoch++;this.state=state||{};const s=this.state;
   // SUPPORT lives in the top-right corner on the frontend screens. The in-game
   // PAUSE header paints the full "PAUSE / HOUSE - MISSION N" caption row there,
@@ -617,12 +616,6 @@ export class GameInterface {
   if(!source)return null;
   if(cache){this.homeFrame.width=source.width;this.homeFrame.height=source.height;this.homeFrame.getContext('2d').drawImage(source,0,0);this.homeFrameValid=true;}
   const can=this.titleFrame;if(can.width!==320)can.width=320;if(can.height!==255)can.height=255;const c=can.getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle='#000';c.fillRect(0,0,320,255);c.drawImage(source,0,0,320,224);
-  if(this.creditsUnlocked){
-   const style={scale:compact ? .875 : .65,align:'center',shadow:true};
-   this.art.text(c,'ENGINE: REARRAKIS - OPEN SOURCE (MIT)',160,228,style);
-   this.art.text(c,'KRUZEMAN / RROP / REARRAKIS CONTRIBUTORS',160,237,style);
-   this.art.text(c,'RU FONT / UI: SHEDEVR (2003)',160,246,style);
-  }
   return can;
  }
  updateFrame({textless=false,resultLabels=false,sceneLabels=false}={}){
@@ -681,7 +674,7 @@ export class GameInterface {
     if(this.frame.valid){source=this.frame.canvas;sourceKey='native:'+this.frame.revision+':'+this.overlayPaintKey;}}
    }
    this.drawBackdrop();
-   const box=this.hero.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,3),can=this.heroCanvas,key=[this.view,scene,sourceKey,box.width,box.height,d,this.creditsUnlocked,this.art.language?.revision].join(':');
+   const box=this.hero.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,3),can=this.heroCanvas,key=[this.view,scene,sourceKey,box.width,box.height,d,this.art.language?.revision].join(':');
    if(box.width>0&&box.height>0&&key!==this.heroPaintKey){
     this.heroPaintKey=key;this.heroPaints=(this.heroPaints||0)+1;
     if(home&&source){

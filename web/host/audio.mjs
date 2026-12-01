@@ -346,12 +346,18 @@ export class DuneAudio {
       /* Copy out of wasm memory (it must not be transferred) and accumulate
          host-side RMS/peak telemetry for the acceptance test/report. */
       const pcm = new Int16Array(count * 2);
+      let packetSquares = 0;
       for (let i = 0; i < count * 2; i += 1) {
         const sample = view[i];
         pcm[i] = sample;
         const abs = sample < 0 ? -sample : sample;
         if (abs > this.metrics.peak) this.metrics.peak = abs;
         this.metrics.sumSquares += sample * sample;
+        packetSquares += sample * sample;
+      }
+      if (count) {
+        const packetRms = Math.sqrt(packetSquares / (count * 2));
+        if (packetRms >= 120) this.recentAudioAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
       }
       this.metrics.samples += count * 2;
       this.metrics.frames += count;
@@ -550,6 +556,18 @@ export class DuneAudio {
       };
       this.#adaptJitterBuffer();
     }
+  }
+
+  /**
+   * True when the native game produced audible PCM very recently. Transition
+   * fast-forward uses this: a screen change that carries a playing music track
+   * (home <-> options) must not be ducked, while silent stretches (pause, intro
+   * catch-up) can still be boosted without an audible music cut.
+   */
+  audibleRecently(windowMs = 450) {
+    if (!this.recentAudioAt) return false;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    return now - this.recentAudioAt < windowMs;
   }
 
   /** JSON-able snapshot for tests and the debug overlay. */

@@ -55,7 +55,30 @@ try {
     return after;
   };
 
-  await click('open-options'); await page.waitForTimeout(1500);
+  // The main <-> options routes carry the playing menu music: they must not
+  // duck it (the user heard a music drop here). Sample the bridge gain during
+  // the transition and fail on any audible dip.
+  const audioDuring = async (action, ms = 2200) => {
+    await page.evaluate(() => {
+      window.__AUDIO_MIN_GAIN__ = 1; window.__AUDIO_SAMPLES__ = 0;
+      window.__AUDIO_TIMER__ = setInterval(() => {
+        const audio = window.__DUNE_HOST?.audio;
+        const gain = audio?.gainLevel ?? 1;
+        window.__AUDIO_SAMPLES__ += 1;
+        if (gain < window.__AUDIO_MIN_GAIN__) window.__AUDIO_MIN_GAIN__ = gain;
+      }, 20);
+    });
+    await action();
+    await page.waitForTimeout(ms);
+    return page.evaluate(() => {
+      clearInterval(window.__AUDIO_TIMER__);
+      return { minGain: window.__AUDIO_MIN_GAIN__, samples: window.__AUDIO_SAMPLES__ };
+    });
+  };
+  // Options/main routes are deliberately not fast-forwarded (music continuity),
+  // so the native screen can take a few seconds to appear at 1x.
+  const homeOptionsAudio = await audioDuring(() => click('open-options'), 4500);
+  if (homeOptionsAudio.minGain < 0.95) note(`home -> options ducked the music (min gain ${homeOptionsAudio.minGain.toFixed(2)})`);
   const options = await state();
   console.log('options:', JSON.stringify(options));
   await shot('screens-01-options.png');
@@ -125,14 +148,21 @@ try {
     await shot('screens-05-update-latest.png');
   }
   await back();
-  await back();
+  const optionsHomeAudio = await audioDuring(() => back(), 2600);
+  if (optionsHomeAudio.minGain < 0.95) note(`options -> home ducked the music (min gain ${optionsHomeAudio.minGain.toFixed(2)})`);
   const home = await state();
   console.log('home:', JSON.stringify({ view: home.view, displayed: home.displayed, buttons: home.buttons.map((b) => b.id) }));
   await shot('screens-05-home.png');
   if (home.view !== 'home') note('did not return to the home screen');
   if (home.language !== 'ru') note('RU language choice was not kept');
+  // Our port used to paint "ENGINE: REARRAKIS..." acknowledgements over the
+  // native title picture after an options round-trip; credits now live only in
+  // the CREDITS overlay behind the menu button.
+  const titleCredits = await page.evaluate(() => /REARRAKIS|SHEDEVR/i.test(String(window.__DUNE_UI__?.homePicture || '')));
+  if (titleCredits) note('added credits are painted over the native title again; they belong to the CREDITS screen only');
+  await shot('screens-06-home-after-options.png');
 
-  const report = { ok: problems.length === 0, problems, options, languages, ru, controls, platform, updateCheck, home };
+  const report = { ok: problems.length === 0, problems, options, languages, ru, controls, platform, updateCheck, homeOptionsAudio, optionsHomeAudio, titleCredits, home };
   fs.writeFileSync(path.join(OUT, 'screens.json'), JSON.stringify(report, null, 2));
   console.log(problems.length === 0 ? 'LEGACY-SCREENS OK' : 'LEGACY-SCREENS FAILED');
 } catch (error) {

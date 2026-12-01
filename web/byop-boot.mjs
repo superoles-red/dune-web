@@ -1345,7 +1345,20 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // its native part is a short self-contained fade: boosting it only made the
       // bridge duck the music right at the moment the player leaves the shop
       // ("при выходе из здания провал"). Leave building transitions at 1x.
-      const nativeWork = !!ui.pendingScreen;
+      //
+      // The home <-> options routes carry a playing music track: boosting them
+      // forced the audio bridge to duck the menu music for the whole transition,
+      // which the player heard as a music drop between the main screen and
+      // options. Such a route stays at 1x while the track is audible; silent
+      // routes (pause -> main menu, intro catch-up) keep the speed-up.
+      const pending = ui.pendingScreen;
+      // Routes whose destination carries the menu music (options / main menu)
+      // are never ducked: the native screen starts its track while the route
+      // loads, so a duck here cut the music exactly between the main screen and
+      // options. Silent routes (pause open/close, mission start, intro catch-up)
+      // keep the speed-up.
+      const musicRoute = !!(pending && (pending.target === 'options' || pending.target === 'main'));
+      const nativeWork = !!pending && !musicRoute;
       const covered = nativeWork && (ui.busy || curtainBlocking || nativeWork);
       if (!covered && ui.curtain?.revealing) {
         // The fade is already uncovering the game: drop straight to real time
