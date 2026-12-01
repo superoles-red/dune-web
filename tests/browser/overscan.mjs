@@ -1,10 +1,11 @@
 // Regression: mission-map overscan (Warcraft-2 style). The adapted camera may
 // pan a small margin past the native mission rectangle so a black strip appears
 // at the edge and edge-row units can be brought away from the HUD. Proves the
-// clamp extension on all four edges, that the visible world matches the camera
-// (no fake border/mask — the earlier failed attempt), that taps/orders still
-// land on the visible world at the extreme corner, and that zoom + camera reset
-// stay consistent.
+// clamp extension on all four edges, that the overscan strip outside the
+// playable rectangle stays pure black (the world raster is masked at the mission
+// rectangle, cut straight at the white border), that taps/orders inside the
+// rectangle still land on the visible world, and that zoom + camera reset stay
+// consistent.
 //
 //   DUNE_ROM="/path/to/Dune (USA).gen" node tests/browser/overscan.mjs
 import fs from 'node:fs';
@@ -243,6 +244,50 @@ try {
       if (!border.rows.length) note(`${name}: map-frame white border is missing at the map edge`);
       else if (!hit) note(`${name}: map-frame border at ${border.rows.join(',')} px, expected ~${expectedPhysical.toFixed(1)} px`);
       else if (border.rowThickness > 4) note(`${name}: map-frame border is ${border.rowThickness} device px thick (expected <=4)`);
+    }
+
+    // The overscan strip beyond the mission rectangle must be pure black: the
+    // runtime masks the world raster outside the playable rectangle before the
+    // HUD composite (the user saw unreachable map terrain there).
+    const strip = await page.evaluate(({ axis, positive, edgePhysical }) => {
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width, height = canvas.height;
+      const data = ctx.getImageData(0, 0, width, height).data;
+      // Middle band avoids the fixed HUD (top 144 / bottom 80 native px) and
+      // the minimap in the bottom-right corner.
+      const y0 = Math.round(height * 0.30), y1 = Math.round(height * 0.70);
+      const x0 = Math.round(width * 0.30), x1 = Math.round(width * 0.70);
+      let total = 0, nonBlack = 0;
+      if (axis === 'x') {
+        const from = positive ? Math.ceil(edgePhysical) + 3 : 0; // positive: right of the edge
+        const to = positive ? width - 1 : Math.floor(edgePhysical) - 3;
+        for (let y = y0; y <= y1; y += 2) {
+          for (let x = from; x <= to; x += 2) {
+            const i = (y * width + x) * 4;
+            total += 1;
+            if (data[i] + data[i + 1] + data[i + 2] > 24) nonBlack += 1;
+          }
+        }
+      } else {
+        const from = positive ? Math.ceil(edgePhysical) + 3 : 0;
+        const to = positive ? height - 1 : Math.floor(edgePhysical) - 3;
+        for (let x = x0; x <= x1; x += 2) {
+          for (let y = from; y <= to; y += 2) {
+            const i = (y * width + x) * 4;
+            total += 1;
+            if (data[i] + data[i + 1] + data[i + 2] > 24) nonBlack += 1;
+          }
+        }
+      }
+      return { total, nonBlack, edgePhysical };
+    }, { axis: key === 'xMin' || key === 'xMax' ? 'x' : 'y', positive: key === 'xMax' || key === 'yMax', edgePhysical: (key === 'xMin' || key === 'xMax')
+      ? ((edgeWorld - state.camera.left) * state.camera.scale) * (state.canvas.w / W)
+      : ((edgeWorld - state.camera.top) * state.camera.scale) * (state.canvas.h / H) });
+    if (strip.total > 200 && strip.nonBlack > strip.total * 0.02) {
+      note(`${name}: overscan strip outside the map is not black (${strip.nonBlack}/${strip.total} non-black pixels)`);
+    } else {
+      console.log(`${name}: black overscan strip ok (${strip.nonBlack}/${strip.total} non-black)`);
     }
 
     if (border.minimapVisible && border.minimapOverlap > 0) {

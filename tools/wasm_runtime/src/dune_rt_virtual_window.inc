@@ -205,6 +205,47 @@ static void dune_expanded_black(uint8_t *dst, size_t pixels) {
     for (size_t i = 0; i < pixels; ++i) dst[i * 4u + 3u] = 255u;
 }
 
+/* Black out the world raster outside the playable mission rectangle.
+ *
+ * The adapted camera may overscan 20% past the native clamp so edge-row units
+ * can be pulled away from the HUD. The world traversal still rasterises the
+ * full map around the camera, so without this mask the player sees unreachable
+ * map terrain in that strip. The reference old port cut the field off at the
+ * mission rectangle: black surround, straight edge, HUD still on top (the mask
+ * is applied before the HUD composite). Rectangle = native camera clamp words
+ * ($E400/$E402, $E3FC/$E3FE) plus the native 320x224 viewport, exactly like the
+ * white border line in the frontend. */
+static void dune_expanded_playfield_mask(uint8_t *dst, int w, int h, const CPU *c,
+                                         const DuneLayout *layout, double out_world_scale) {
+    if (!c || !layout || !(out_world_scale > 0.0) || w <= 0 || h <= 0) return;
+    int x_min = (int)dune_word(c, 0xe400);
+    int x_max = (int)dune_word(c, 0xe402) + 320;
+    int y_min = (int)dune_word(c, 0xe3fc);
+    int y_max = (int)dune_word(c, 0xe3fe) + 224;
+    if (!(x_max > x_min) || !(y_max > y_min)) return;
+    int left = (int)lround(((double)x_min - (double)layout->left) * out_world_scale);
+    int right = (int)lround(((double)x_max - (double)layout->left) * out_world_scale);
+    int top = (int)lround(((double)y_min - (double)layout->top) * out_world_scale);
+    int bottom = (int)lround(((double)y_max - (double)layout->top) * out_world_scale);
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > w) right = w;
+    if (bottom > h) bottom = h;
+    if (right <= left || bottom <= top) {
+        dune_expanded_black(dst, (size_t)w * (size_t)h);
+        return;
+    }
+    const uint32_t black = 0xff000000u; /* little-endian RGBA: R=G=B=0, A=255 */
+    uint32_t *pixels = (uint32_t *)dst;
+    for (int y = 0; y < h; ++y) {
+        uint32_t *row = pixels + (size_t)y * (size_t)w;
+        int x0 = (y >= top && y < bottom) ? left : 0;
+        int x1 = (y >= top && y < bottom) ? right : w;
+        for (int x = 0; x < x0; ++x) row[x] = black;
+        for (int x = x1; x < w; ++x) row[x] = black;
+    }
+}
+
 /* Nearest-neighbour copy of an RGB(A) source region into an RGBA destination
  * rect using doubles, the same scaling SDL_RenderCopyF applies. */
 /* Bilinear upscale of the world raster. Nearest sampling on a fractional
@@ -407,6 +448,9 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
        the host as a CSS translate of the whole canvas. */
     dune_expanded_world(dune_expanded_frame, w, h, view->pixels,
                         (int)view->width, (int)view->height, world_scale, 0.0, 0.0);
+    /* Only the playable mission rectangle is visible: the overscan strip around
+       it stays black and is cut straight (HUD/minimap are composited after). */
+    dune_expanded_playfield_mask(dune_expanded_frame, w, h, &em_cpu, &layout, world_scale);
     /* Same placement as dune_view_draw(): HUD top 144px and bottom 80px. */
     double hud_w = 320.0 * hud_scale;
     double hud_x = (double)w - hud_w;
