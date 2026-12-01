@@ -7,17 +7,18 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `9c42f89` (build `f40e9d0e8072`, runtime `62ef6a3a…`).
+Последний проверенный деплой: `6357307` (build `61fbbc1d4f91`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
-возвращает звук и тот же вид карты (камера до/после ±2 px), полный
-экран/флайовер OK) и `tests/browser/overscan.mjs`
-(`OVERSCAN_URL=…` → OVERSCAN OK: чёрный оверскан + **серая линия границы только
-по периметру** (в углах без нахлёста) на всех четырёх краях, проекция тапа =
-камера); WebKit: `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` →
-WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T072441Z-9c42f89` — **ACCEPTED**
-(16 проверок + визуал 13/13).
+возвращает звук и тот же вид карты), `tests/browser/overscan.mjs`
+(`OVERSCAN_URL=…` → OVERSCAN OK: чёрный оверскан + серая линия только по
+периметру, **линия проходит под мини-картой**, проекция тапа = камера),
+`tests/browser/legacy-screens.mjs` (`LEGACY_URL=…` → LEGACY-SCREENS OK: на живом
+сайте кнопка UPDATE GAME сообщает «У ВАС УЖЕ ПОСЛЕДНЯЯ ВЕРСИЯ ИГРЫ» и не
+перезагружает страницу) и `tests/browser/webkit-legacy.mjs`
+(`LEGACY_URL=…` → WEBKIT-LEGACY OK).
+Приёмка на чистом дереве: run `20261201T075318Z-6357307` — **ACCEPTED**
+(17 проверок + визуал 13/13).
 Репозиторий: superoles-red/dune-web (main, GitHub Pages деплой из Actions).
 
 ## Что должно было получиться
