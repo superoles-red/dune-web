@@ -231,6 +231,34 @@ try {
       for (const format of ['.GEN', '.BIN', '.MD', '.ZIP']) {
         if (!addButton.text.toUpperCase().includes(format)) note(`ADD GAME FILE button does not list the ${format} format: ${JSON.stringify(addButton.text)}`);
       }
+      if (/\(|\)/.test(addButton.text)) note(`ADD GAME FILE button wraps the formats in brackets: ${JSON.stringify(addButton.text)}`);
+      const addStyles = await page.evaluate(() => {
+        const title = document.querySelector('#byop-add-rom .byop-add-title');
+        const formats = document.querySelector('#byop-add-rom .byop-add-formats');
+        return {
+          title: title ? getComputedStyle(title).color : null,
+          formats: formats ? getComputedStyle(formats).color : null,
+          formatsText: formats ? formats.textContent.trim() : null,
+          formatsSize: formats ? parseFloat(getComputedStyle(formats).fontSize) : 0,
+          titleSize: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
+        };
+      });
+      if (addStyles.title !== 'rgb(243, 223, 164)') note(`ADD GAME FILE title is not the yellow accent: ${JSON.stringify(addStyles.title)}`);
+      if (addStyles.formats !== 'rgb(155, 149, 181)') note(`ADD GAME FILE formats line is not gray: ${JSON.stringify(addStyles.formats)}`);
+      if (!(addStyles.titleSize > addStyles.formatsSize)) note(`ADD GAME FILE title is not larger than the format line: ${JSON.stringify(addStyles)}`);
+      if (!addStyles.formatsText || /\(/.test(addStyles.formatsText)) note(`formats line is missing or has brackets: ${JSON.stringify(addStyles.formatsText)}`);
+    }
+    const findStyles = await page.evaluate(() => {
+      const button = document.getElementById('byop-find-rom');
+      if (!button) return null;
+      const style = getComputedStyle(button);
+      return { color: style.color, borderColor: style.borderTopColor, borderWidth: style.borderTopWidth, textDecoration: style.textDecorationLine, tag: button.tagName };
+    });
+    if (!findStyles || findStyles.tag !== 'BUTTON') note(`HOW TO FIND FILE is not a button: ${JSON.stringify(findStyles)}`);
+    else {
+      if (findStyles.color !== 'rgb(255, 255, 255)') note(`HOW TO FIND FILE text is not white: ${JSON.stringify(findStyles.color)}`);
+      if (findStyles.borderColor !== 'rgb(224, 182, 76)' || findStyles.borderWidth === '0px') note(`HOW TO FIND FILE has no yellow border: ${JSON.stringify(findStyles)}`);
+      if (findStyles.textDecoration !== 'none') note(`HOW TO FIND FILE is underlined instead of framed: ${JSON.stringify(findStyles.textDecoration)}`);
     }
     if (!ui.buttons.some((button) => /как найти файл/i.test(button.text))) note('card has no separate HOW TO FIND FILE button');
     if (ui.buttons.some((button) => /найти rom/i.test(button.text))) note('card still calls it "find ROM" instead of "find file"');

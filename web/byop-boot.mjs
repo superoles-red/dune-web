@@ -78,7 +78,8 @@ const BOOT_COPY = {
     installSuccess: 'Готово — Dune установлена. Откройте её с иконки.',
     cardName: 'DUNE — THE BATTLE FOR ARRAKIS (SEGA)',
     romAdded: 'ROM ДОБАВЛЕН',
-    addRomTitle: 'ДОБАВИТЬ ФАЙЛ ИГРЫ (.GEN / .BIN / .MD / .ZIP)',
+    addRomTitle: 'ДОБАВИТЬ ФАЙЛ ИГРЫ',
+    addRomFormats: '.GEN / .BIN / .MD / .ZIP',
     play: 'ИГРАТЬ',
     changeRom: 'ДРУГОЙ ФАЙЛ',
     findRom: 'КАК НАЙТИ ФАЙЛ?',
@@ -126,7 +127,8 @@ const BOOT_COPY = {
     installSuccess: 'Done — Dune is installed. Open it from its icon.',
     cardName: 'DUNE — THE BATTLE FOR ARRAKIS (SEGA)',
     romAdded: 'ROM ADDED',
-    addRomTitle: 'ADD GAME FILE (.GEN / .BIN / .MD / .ZIP)',
+    addRomTitle: 'ADD GAME FILE',
+    addRomFormats: '.GEN / .BIN / .MD / .ZIP',
     play: 'PLAY',
     changeRom: 'ANOTHER FILE',
     findRom: 'WHERE TO FIND THE FILE?',
@@ -244,9 +246,14 @@ function mountBootScreen() {
       color:#c9a75a;font:bold 12px/1.3 ui-monospace,monospace;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;text-decoration:none}
     .byop-file{position:relative}
     .byop-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-    .byop-file-button{width:100%;min-height:54px;padding:12px;background:#05050d;border:2px solid #e0b64c;color:#f3dfa4;
-      font:bold 13px/1.3 ui-monospace,monospace;letter-spacing:.6px;text-transform:uppercase;cursor:pointer;text-align:center}
+    .byop-file-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:58px;
+      padding:11px 12px;background:#05050d;border:2px solid #e0b64c;cursor:pointer;text-align:center}
     .byop-file-button:active{border-style:inset}
+    .byop-add-title{color:#f3dfa4;font:bold 15px/1.25 ui-monospace,monospace;letter-spacing:.7px;text-transform:uppercase}
+    .byop-add-formats{color:#9b95b5;font:400 11px/1.3 ui-monospace,monospace;letter-spacing:.4px;text-transform:uppercase}
+    .byop-outline-btn{width:100%;min-height:48px;padding:10px 12px;background:#05050d;border:2px solid #e0b64c;color:#fff;
+      font:bold 13px/1.3 ui-monospace,monospace;letter-spacing:.7px;text-transform:uppercase;cursor:pointer;text-align:center}
+    .byop-outline-btn:active{border-style:inset}
     .byop-query-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:64px;padding:11px;
       background:#05050d;border:2px solid #e0b64c;color:#f3dfa4;font:bold 13.5px/1.35 ui-monospace,monospace;letter-spacing:.3px;
       text-transform:uppercase;cursor:pointer;text-align:center;overflow-wrap:anywhere}
@@ -354,7 +361,10 @@ function mountBootScreen() {
 
         <section id="byop-screen-card" class="byop-screen" hidden>
           <h2 data-copy="cardName"></h2>
-          <button id="byop-add-rom" class="byop-file-button" type="button" data-copy="addRomTitle"></button>
+          <button id="byop-add-rom" class="byop-file-button" type="button">
+            <span class="byop-add-title" data-copy="addRomTitle"></span>
+            <small class="byop-add-formats" data-copy="addRomFormats"></small>
+          </button>
           <input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden>
           <div id="byop-rom-done" class="byop-step done" hidden>
             <span class="num">✓</span>
@@ -362,7 +372,7 @@ function mountBootScreen() {
           </div>
           <button id="byop-start-saved" class="byop-btn" type="button" hidden data-copy="play"></button>
           <button id="byop-change" class="byop-btn secondary" type="button" hidden data-copy="changeRom"></button>
-          <button id="byop-find-rom" class="byop-link" type="button" data-copy="findRom"></button>
+          <button id="byop-find-rom" class="byop-outline-btn" type="button" data-copy="findRom"></button>
           <button id="byop-card-about" class="byop-link" type="button" data-copy="aboutButton"></button>
         </section>
 
