@@ -149,6 +149,10 @@ def build_checks(args):
         ["node", "tests/browser/overscan.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"OVERSCAN_PORT": "4616"}, artifacts=[("overscan", "test-results/overscan")],
         evidence=("overscan.json", "01-left.png", "02-right.png", "03-top.png", "04-bottom.png"))
+    add("browser-pause-main", "Browser: fast pause -> main menu",
+        ["node", "tests/browser/pause-main.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
+        env={"PAUSE_MAIN_PORT": "4624"}, artifacts=[("pause-main", "test-results/pause-main")],
+        evidence=("pause-main.json", "01-pause.png", "02-main-menu.png", "03-second-mission.png"))
     add("browser-safearea", "Browser: portrait safe area for the top HUD",
         ["node", "tests/browser/safearea.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"SAFE_AREA_PORT": "4622"}, artifacts=[("safearea", "test-results/safearea")],

@@ -240,7 +240,16 @@ export class GameInterface {
   const saveRequired=!this.demoMode&&!this.trainingMode&&!!this.state.activeRunArmed;
   if(!await this.dialog.ask({title:'RETURN TO MAIN MENU?',lines:[this.trainingMode?'TRAINING WILL NOT CHANGE YOUR CAMPAIGN.':this.demoMode?'DEMONSTRATION WILL NOT BE SAVED.':saveRequired?'YOUR PROGRESS WILL BE SAVED.':''],confirm:'MAIN MENU'}))return;
   if(saveRequired&&!this.saveCurrent(false)){this.tell('Не удалось сохранить игру. Вы остались в миссии.');return;}
-  this.fromConfirmation=true;return this.mainMenu({save:false});
+  // Pause -> main used to restore the native frontend snapshot and wait for a
+  // native 'main' scene. On a paused run that restore never reaches 'main' and
+  // the watchdog only fell back to the HTML home after ~8 s (two 3.5 s limits),
+  // which the user felt as a very long exit from pause. The reference main menu
+  // here is the HTML home screen, so show it through the normal curtain right
+  // away and clear the run; CONTINUE / NEW CAMPAIGN work from the saved state
+  // (verified by browser-pause-main).
+  this.fromConfirmation=false;this.activeRun=null;this.resuming=false;this.creditsReplay=false;
+  this.demoMode=false;this.trainingMode=false;
+  return this.front(()=>this.showHome());
  }
  async prepareNative(pending,send){
   this.cancelTrainingLoad();if(this.dialog?.active)this.dialog.close(false);
