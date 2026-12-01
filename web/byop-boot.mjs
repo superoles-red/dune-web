@@ -62,7 +62,7 @@ const BOOT_REPO_URL = 'https://github.com/superoles-red/dune-web';
 const BOOT_QUERIES = ['Dune - The Battle for Arrakis (USA).gen', 'dune The Battle for Arrakis rom'];
 const BOOT_COPY = {
   ru: {
-    kicker: 'DUNE',
+    kicker: 'DUNE — THE BATTLE FOR ARRAKIS',
     checkingRom: 'Проверяем сохранённый ROM на устройстве…',
     installTitle: 'УСТАНОВИТЬ DUNE',
     installCoverTitle: 'КАК УСТАНОВИТЬ',
@@ -76,10 +76,9 @@ const BOOT_COPY = {
     installAndroidManual: 'Если кнопки нет: меню браузера (⋮) → «Установить приложение» или «Добавить на главный экран».',
     installDesktopHint: 'Откройте Dune в Chrome или Safari и установите как приложение: меню браузера → «Установить приложение» (в Safari — «Файл» → «Добавить в Dock»).',
     installSuccess: 'Готово — Dune установлена. Откройте её с иконки.',
-    cardName: 'THE BATTLE FOR ARRAKIS',
-    cardMeta: 'SEGA',
+    cardName: 'DUNE — THE BATTLE FOR ARRAKIS (SEGA)',
     romAdded: 'ROM ДОБАВЛЕН',
-    addRomTitle: 'ДОБАВИТЬ ФАЙЛ ИГРЫ .GEN',
+    addRomTitle: 'ДОБАВИТЬ ФАЙЛ ИГРЫ (.GEN / .BIN / .MD / .ZIP)',
     play: 'ИГРАТЬ',
     changeRom: 'ДРУГОЙ ФАЙЛ',
     findRom: 'КАК НАЙТИ ФАЙЛ?',
@@ -88,7 +87,7 @@ const BOOT_COPY = {
     helpIntro: 'Мы не можем поставлять файл игры — проект заблокируют за нарушение авторских прав. В оболочке нет игровых данных.',
     searchLabel: 'Поищите в интернете:',
     helpOr: 'или',
-    helpDownload: 'Скачайте файл .gen (можно архив .zip с игрой) и добавьте его сюда кнопкой «Добавить файл игры» — он останется только на вашем устройстве.',
+    helpDownload: 'Скачайте файл .gen, .bin или .md (можно архив .zip с игрой) и добавьте его сюда кнопкой «Добавить файл игры» — он останется только на вашем устройстве.',
     copiedQuery: 'СКОПИРОВАНО',
     chooseFile: 'ВЫБРАТЬ ФАЙЛ',
     back: 'НАЗАД',
@@ -125,10 +124,9 @@ const BOOT_COPY = {
     installAndroidManual: 'If the button is missing: browser menu (⋮) → Install app or Add to Home screen.',
     installDesktopHint: 'Open Dune in Chrome or Safari and install it as an app: browser menu → Install app (Safari: File → Add to Dock).',
     installSuccess: 'Done — Dune is installed. Open it from its icon.',
-    cardName: 'THE BATTLE FOR ARRAKIS',
-    cardMeta: 'SEGA',
+    cardName: 'DUNE — THE BATTLE FOR ARRAKIS (SEGA)',
     romAdded: 'ROM ADDED',
-    addRomTitle: 'ADD GAME FILE .GEN',
+    addRomTitle: 'ADD GAME FILE (.GEN / .BIN / .MD / .ZIP)',
     play: 'PLAY',
     changeRom: 'ANOTHER FILE',
     findRom: 'WHERE TO FIND THE FILE?',
@@ -137,7 +135,7 @@ const BOOT_COPY = {
     helpIntro: 'We cannot ship the game file — the project would be blocked for copyright infringement. The shell contains no game data.',
     searchLabel: 'Search the internet:',
     helpOr: 'or',
-    helpDownload: 'Download a .gen file (a .zip archive with the game is fine too) and add it here with the “Add game file” button — it stays only on your device.',
+    helpDownload: 'Download a .gen, .bin or .md file (a .zip archive with the game is fine too) and add it here with the “Add game file” button — it stays only on your device.',
     copiedQuery: 'COPIED',
     chooseFile: 'CHOOSE FILE',
     back: 'BACK',
@@ -356,7 +354,6 @@ function mountBootScreen() {
 
         <section id="byop-screen-card" class="byop-screen" hidden>
           <h2 data-copy="cardName"></h2>
-          <p class="byop-copy byop-small" data-copy="cardMeta"></p>
           <button id="byop-add-rom" class="byop-file-button" type="button" data-copy="addRomTitle"></button>
           <input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden>
           <div id="byop-rom-done" class="byop-step done" hidden>
@@ -405,6 +402,7 @@ function mountBootScreen() {
   document.body.append(panel);
 
   ui.panel = panel;
+  ui.kicker = panel.querySelector('.byop-kicker');
   ui.text = panel.querySelector('#byop-text');
   ui.input = panel.querySelector('#byop-rom');
   ui.inputHelp = null;
@@ -448,7 +446,7 @@ function mountBootScreen() {
   let previousScreen = 'card';
 
   const screenLabel = (name) => (name === 'install' ? bootText('installTitle')
-    : name === 'card' ? `${bootText('cardName')} — ${bootText('cardMeta')}`
+    : name === 'card' ? bootText('cardName')
       : name === 'about' ? bootText('aboutTitle')
         : name === 'rom-help' ? bootText('helpTitle')
           : bootText('progressTitle'));
@@ -457,6 +455,9 @@ function mountBootScreen() {
     state.view = name;
     panel.hidden = false;
     for (const [key, element] of Object.entries(ui.screens)) element.hidden = key !== name;
+    // The card carries the full game name itself; the brand kicker above it
+    // would print the same title a second time.
+    if (ui.kicker) ui.kicker.hidden = name === 'card';
     panel.dataset.screen = name;
     panel.setAttribute('aria-label', screenLabel(name));
     if (name !== 'progress') {

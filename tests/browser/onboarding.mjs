@@ -85,8 +85,10 @@ async function readUi(page) {
     const visible = (element) => !!element && !element.hidden && element.getBoundingClientRect().width > 0;
     const buttons = [...document.querySelectorAll('#byop-launch button, #byop-launch label')].filter(visible)
       .map((element) => ({ id: element.id || null, text: (element.textContent || '').trim(), rect: (() => { const r = element.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; })() }));
+    const kicker = panel?.querySelector('.byop-kicker');
     return {
       screen, language: document.documentElement.lang,
+      kicker: kicker && !kicker.hidden ? kicker.textContent.trim() : null,
       heading: section?.querySelector('h2')?.textContent?.trim() || null,
       steps: [...(section?.querySelectorAll('.byop-steps li') || [])].map((li) => li.textContent.trim()),
       badges: [...(section?.querySelectorAll('.byop-badge') || [])].map((b) => b.textContent.trim()),
@@ -112,6 +114,7 @@ try {
     console.log('install:', JSON.stringify({ screen: ui.screen, heading: ui.heading, steps: ui.steps }));
     if (ui.screen !== 'install') note(`iPhone browser shows screen=${ui.screen}, expected install`);
     if (!/установить dune/i.test(ui.heading || '')) note(`install heading is ${JSON.stringify(ui.heading)}`);
+    if (!/DUNE — THE BATTLE FOR ARRAKIS/i.test(ui.kicker || '')) note(`install screen does not show the full game name: ${JSON.stringify(ui.kicker)}`);
     if (ui.steps.length !== 4) note(`install steps count is ${ui.steps.length}, expected 4`);
     if (!ui.steps[0]?.includes('Safari') || !ui.steps[1]?.includes('Поделиться') || !ui.steps[2]?.toLowerCase().includes('экран домой')) note(`install steps text is wrong: ${JSON.stringify(ui.steps)}`);
     if (!ui.appIcon?.complete || ui.appIcon.width !== 192) note(`app icon did not load on install screen: ${JSON.stringify(ui.appIcon)}`);
@@ -210,15 +213,25 @@ try {
     let ui = await readUi(page);
     console.log('card:', JSON.stringify({ screen: ui.screen, heading: ui.heading, buttons: ui.buttons.map((button) => button.text) }));
     if (ui.screen !== 'card') note(`installed app shows screen=${ui.screen}, expected card`);
-    if (!/the battle for arrakis/i.test(ui.heading || '')) note(`card game name is ${JSON.stringify(ui.heading)}`);
+    if (!/DUNE — THE BATTLE FOR ARRAKIS \(SEGA\)/i.test(ui.heading || '')) note(`card game name is ${JSON.stringify(ui.heading)}`);
+    if (ui.kicker) note(`card shows the title twice (kicker ${JSON.stringify(ui.kicker)} + heading)`);
     const cardText = await page.evaluate(() => document.getElementById('byop-screen-card')?.textContent || '');
-    if (!/\bsega\b/i.test(cardText)) note('card does not show SEGA');
-    if (/1994|genesis|стратегия/i.test(cardText)) note('card still shows the year / SEGA GENESIS / genre line');
+    const titleCount = (cardText.match(/THE BATTLE FOR ARRAKIS/gi) || []).length;
+    if (titleCount !== 1) note(`card prints the game name ${titleCount} times, expected once`);
+    if (!/\(SEGA\)/i.test(cardText)) note('card does not mark SEGA in parentheses inside the name');
+    const segaCount = (cardText.match(/SEGA/gi) || []).length;
+    if (segaCount !== 1) note(`card prints SEGA ${segaCount} times, expected only in the name`);
+    if (/1994|genesis|стратегия|2019/i.test(cardText)) note('card still shows the year / SEGA GENESIS / genre line');
     if (/нужен файл игры/i.test(cardText)) note('card still shows the "game file required" badge');
     if (/без файла rom игра не запустится/i.test(cardText)) note('card still shows the "game will not start without ROM" note');
     const addButton = ui.buttons.find((button) => /добавить файл игры/i.test(button.text));
     if (!addButton) note('card has no ADD GAME FILE button');
-    else if (/^\s*1\b|1\s*·|миб|\bкб\b/.test(addButton.text)) note(`ADD GAME FILE button still has a step number or size: ${JSON.stringify(addButton.text)}`);
+    else {
+      if (/^\s*1\b|1\s*·|миб|\bкб\b/.test(addButton.text)) note(`ADD GAME FILE button still has a step number or size: ${JSON.stringify(addButton.text)}`);
+      for (const format of ['.GEN', '.BIN', '.MD', '.ZIP']) {
+        if (!addButton.text.toUpperCase().includes(format)) note(`ADD GAME FILE button does not list the ${format} format: ${JSON.stringify(addButton.text)}`);
+      }
+    }
     if (!ui.buttons.some((button) => /как найти файл/i.test(button.text))) note('card has no separate HOW TO FIND FILE button');
     if (ui.buttons.some((button) => /найти rom/i.test(button.text))) note('card still calls it "find ROM" instead of "find file"');
     await shot(page, '05-card');
@@ -234,6 +247,9 @@ try {
     if (!/авторских прав|copyright/i.test(helpText)) note('help screen has no copyright explanation');
     if (!/поищите в интернете|search the internet/i.test(helpText)) note('help screen has no "search the internet" label');
     if (!/скачайте файл|download a \.gen/i.test(helpText)) note('help screen has no download/add hint');
+    for (const format of ['.gen', '.bin', '.md', '.zip']) {
+      if (!helpText.toLowerCase().includes(format)) note(`help screen does not list the ${format} format`);
+    }
     if (!ui.queries.includes('Dune - The Battle for Arrakis (USA).gen')) note('help screen misses the .gen search query');
     if (!ui.queries.includes('dune The Battle for Arrakis rom')) note('help screen misses the "dune The Battle for Arrakis rom" query');
     const queryButtons = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-rom-help .byop-query-toggle')].map((button) => button.textContent.trim()));
