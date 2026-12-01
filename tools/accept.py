@@ -149,6 +149,10 @@ def build_checks(args):
         ["node", "tests/browser/overscan.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"OVERSCAN_PORT": "4616"}, artifacts=[("overscan", "test-results/overscan")],
         evidence=("overscan.json", "01-left.png", "02-right.png", "03-top.png", "04-bottom.png"))
+    add("browser-safearea", "Browser: portrait safe area for the top HUD",
+        ["node", "tests/browser/safearea.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
+        env={"SAFE_AREA_PORT": "4622"}, artifacts=[("safearea", "test-results/safearea")],
+        evidence=("safearea.json", "01-safe-area-map.png"))
     add("browser-onboarding", "Browser: install offer and ROM screens (.gen/.zip)",
         ["node", "tests/browser/onboarding.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"ONBOARD_PORT": "4619"}, artifacts=[("onboarding", "test-results/onboarding")],

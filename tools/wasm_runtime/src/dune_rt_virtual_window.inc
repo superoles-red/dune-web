@@ -451,11 +451,29 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
     /* Only the playable mission rectangle is visible: the overscan strip around
        it stays black and is cut straight (HUD/minimap are composited after). */
     dune_expanded_playfield_mask(dune_expanded_frame, w, h, &em_cpu, &layout, world_scale);
+    /* Portrait safe area for the native top HUD (credits / building list on the
+       right). A standalone iPhone draws under the status bar; the shell measures
+       the inset and publishes it as a fraction of the drawable height
+       (em_web_map_hud_top_ratio). The SDL path already shifts the HUD texture
+       down by it; the software expanded frame must do the same or the HUD ends
+       up under the notch. The strip above the shifted HUD stays black. */
+    double hud_top = em_web_map_hud_top(h);
+    if (hud_top > 0.0) {
+        double limit = (double)h - 80.0 * hud_scale - 1.0;
+        if (hud_top > limit) hud_top = limit > 0.0 ? limit : 0.0;
+        int black_rows = (int)lround(hud_top);
+        if (black_rows > h) black_rows = h;
+        uint32_t *rows = (uint32_t *)dune_expanded_frame;
+        for (int y = 0; y < black_rows; ++y) {
+            uint32_t *row = rows + (size_t)y * (size_t)w;
+            for (int x = 0; x < w; ++x) row[x] = 0xff000000u;
+        }
+    }
     /* Same placement as dune_view_draw(): HUD top 144px and bottom 80px. */
     double hud_w = 320.0 * hud_scale;
     double hud_x = (double)w - hud_w;
     dune_expanded_hud(dune_expanded_frame, w, h, view->ui, 0, 0, 320, 144,
-                      hud_x, 0.0, hud_w, 144.0 * hud_scale);
+                      hud_x, hud_top, hud_w, 144.0 * hud_scale);
     dune_expanded_hud(dune_expanded_frame, w, h, view->ui, 0, 144, 320, 80,
                       hud_x, (double)h - 80.0 * hud_scale, hud_w, 80.0 * hud_scale);
     /* The SDL presentation draws the minimap viewport rectangle as an 8-rect
