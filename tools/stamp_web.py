@@ -75,7 +75,8 @@ def main() -> int:
     # changes, not only when frontend JS does: runtime.wasm/reference/py-package
     # are requested with this id and the service worker caches by URL.
     module_hasher = hashlib.sha256()
-    for path in sorted(list(WEB.glob("*.mjs")) + list(WEB.glob("*.js")) + list((WEB / "host").glob("*.mjs")) + list((WEB / "input-feedback").glob("*"))):
+    for path in sorted(list(WEB.glob("*.mjs")) + list(WEB.glob("*.js")) + list(WEB.glob("*.css"))
+                       + list((WEB / "host").glob("*.mjs")) + list((WEB / "input-feedback").glob("*"))):
         if path.is_file():
             module_hasher.update(path.name.encode())
             module_hasher.update(path.read_bytes())
