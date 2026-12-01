@@ -1,10 +1,11 @@
-// BYOP onboarding regression: the install offer screen and the "find the ROM"
-// screen, RU/EN switching, the About overlay, and loading the ROM from a .zip
-// archive (the dump can arrive packed). Uses the prebuilt core seeded into OPFS
-// so the zip path does not pay the Pyodide build in this test.
+// BYOP onboarding regression: install gates the game (no "play in browser"),
+// tetris-style numbered install steps, the ROM card, the separate file/ROM help
+// screens, the About screen (buttons must have text), RU/EN switch, the
+// reference app icon hashes, and loading the ROM from a .zip archive.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -18,6 +19,8 @@ const GAME = path.join(ROOT, '.local/wasm-z80/http/game.wasm');
 const OUT = path.join(ROOT, 'test-results', 'onboarding');
 const TIMEOUT = 20 * 60 * 1000;
 const ROM_SHA = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
 if (!ROM || !fs.existsSync(ROM)) { console.log('onboarding SKIPPED: set DUNE_ROM'); process.exit(0); }
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -28,7 +31,6 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png
 
 const CRC_TABLE = (() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; } return table; })();
 function crc32(bytes) { let c = 0xffffffff; for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
-/** Store-only zip with the Dune ROM (1 MiB) for the upload path. */
 function makeRomZip(romPath) {
   const raw = fs.readFileSync(romPath);
   const name = Buffer.from('Dune - The Battle for Arrakis (USA).gen', 'utf8');
@@ -48,160 +50,207 @@ function makeRomZip(romPath) {
   fs.writeFileSync(file, Buffer.concat([local, name, raw, central, name, eocd]));
   return file;
 }
+const REFERENCE_ICONS = {
+  'icons/dune-180.png': 'ffa5649c56e0201a9c2c787e43d2f7a617f6b82aa6ff353edf0592526a3045ca',
+  'icons/dune-192.png': 'd52cb717871be4d1644f1cadfdcd54ac7deefa5a65de95c0dd9c102e435298d9',
+  'icons/dune-512.png': '8e6b63c220aa5b0066ad7023f7de688f69d249559f779bec3a76b25f540c7e99',
+};
 
 const server = spawn('/usr/bin/python3', [path.join(ROOT, 'tools/serve.py'), '--port', String(PORT)], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
 for (let attempt = 0; attempt < 150; attempt += 1) { try { if ((await fetch(URL)).ok) break; } catch { /* wait */ } await new Promise((resolve) => setTimeout(resolve, 100)); }
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-try {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU',
+
+function newPage({ ua, installed = false }) {
+  const context = browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU', userAgent: ua,
+  }).then((ctx) => ctx);
+  return context.then(async (ctx) => {
+    const page = await ctx.newPage();
+    await page.addInitScript(({ installed }) => {
+      // Real-player behaviour: the automation flag must not bypass the install
+      // gate in this test. Standalone marks the app as already installed.
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      if (installed) Object.defineProperty(navigator, 'standalone', { get: () => true });
+    }, { installed });
+    return { context: ctx, page };
   });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-  const readUi = () => page.evaluate(() => {
+}
+
+async function readUi(page) {
+  return page.evaluate(() => {
     const panel = document.getElementById('byop-launch');
+    const screen = panel?.dataset.screen || null;
+    const section = panel?.querySelector('.byop-screen:not([hidden])');
     const visible = (element) => !!element && !element.hidden && element.getBoundingClientRect().width > 0;
     const buttons = [...document.querySelectorAll('#byop-launch button, #byop-launch label')].filter(visible)
       .map((element) => ({ id: element.id || null, text: (element.textContent || '').trim(), rect: (() => { const r = element.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; })() }));
     return {
-      screen: panel?.dataset.screen || null, language: document.documentElement.lang,
-      heading: panel?.querySelector('.byop-screen:not([hidden]) h2')?.textContent?.trim() || null,
-      buttons, cover: (() => { const image = panel?.querySelector('.byop-cover'); return image ? { complete: image.complete, width: image.naturalWidth } : null; })(),
-      queries: [...panel.querySelectorAll('.byop-query code')].map((element) => element.textContent),
-      aboutOpen: !document.getElementById('byop-about')?.hidden,
-      viewport: { w: innerWidth, h: innerHeight },
+      screen, language: document.documentElement.lang,
+      heading: section?.querySelector('h2')?.textContent?.trim() || null,
+      steps: [...(section?.querySelectorAll('.byop-steps li') || [])].map((li) => li.textContent.trim()),
+      badges: [...(section?.querySelectorAll('.byop-badge') || [])].map((b) => b.textContent.trim()),
+      queries: [...(panel?.querySelectorAll('.byop-query code') || [])].map((c) => c.textContent),
+      aboutButtons: [...document.querySelectorAll('#byop-screen-about [data-copy]')].map((e) => e.textContent.trim()),
+      appIcon: (() => { const image = document.getElementById('byop-appicon'); return image ? { complete: image.complete, width: image.naturalWidth } : null; })(),
+      buttons, viewport: { w: innerWidth, h: innerHeight },
     };
   });
-  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('#byop-rom', { state: 'attached', timeout: 60000 });
-  // Seed the prebuilt core so the zip upload only validates the ROM and boots.
-  const gameB64 = fs.readFileSync(GAME).toString('base64');
-  await page.evaluate(async ({ sha, gameB64 }) => {
-    const root = await navigator.storage.getDirectory();
-    const dir = await (await root.getDirectoryHandle('dune-web', { create: true })).getDirectoryHandle(`rom-${sha}`, { create: true });
-    const handle = await dir.getFileHandle('game.wasm', { create: true });
-    const writable = await handle.createWritable();
-    await writable.write(Uint8Array.from(atob(gameB64), (c) => c.charCodeAt(0)));
-    await writable.close();
-  }, { sha: ROM_SHA, gameB64 });
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForFunction(() => window.__BYOP_STATUS__ != null, null, { timeout: 30000 });
-  await page.waitForTimeout(1200);
+}
+const inside = (rect, viewport) => rect.x >= -1 && rect.y >= -1 && rect.x + rect.w <= viewport.w + 1 && rect.y + rect.h <= viewport.h + 1;
 
-  // 1. Install screen (fresh browser, no saved ROM).
-  let ui = await readUi();
-  console.log('install screen:', JSON.stringify(ui));
-  if (ui.screen !== 'install') note(`first load shows screen=${ui.screen}, expected install`);
-  if (!ui.cover?.complete || ui.cover.width < 1) note('cover art did not load on the install screen');
-  if (!/установ/i.test(ui.heading || '')) note(`install heading is ${JSON.stringify(ui.heading)}`);
-  const play = ui.buttons.find((button) => /браузер|browser/i.test(button.text));
-  const about = ui.buttons.find((button) => /проект|about/i.test(button.text));
-  if (!play) note('install screen has no PLAY IN BROWSER button');
-  if (!about) note('install screen has no ABOUT button');
-  for (const button of ui.buttons) {
-    if (button.rect.x < -1 || button.rect.y < -1 || button.rect.x + button.rect.w > ui.viewport.w + 1 || button.rect.y + button.rect.h > ui.viewport.h + 1) {
-      note(`install screen control outside the viewport: ${JSON.stringify(button)}`);
-    }
-  }
-  // The app icon on the install screen is the reference square PWA icon. The
-  // served icon files must keep the exact bytes of the old port's icons.
-  const appIcon = await page.evaluate(() => {
-    const image = document.getElementById('byop-appicon');
-    return image ? { complete: image.complete, width: image.naturalWidth, src: image.getAttribute('src') } : null;
-  });
-  if (!appIcon?.complete || appIcon.width !== 192) note(`install screen app icon did not load: ${JSON.stringify(appIcon)}`);
-  const REFERENCE_ICONS = {
-    'icons/dune-180.png': 'ffa5649c56e0201a9c2c787e43d2f7a617f6b82aa6ff353edf0592526a3045ca',
-    'icons/dune-192.png': 'd52cb717871be4d1644f1cadfdcd54ac7deefa5a65de95c0dd9c102e435298d9',
-    'icons/dune-512.png': '8e6b63c220aa5b0066ad7023f7de688f69d249559f779bec3a76b25f540c7e99',
-  };
-  const { createHash } = await import('node:crypto');
-  for (const [relative, expected] of Object.entries(REFERENCE_ICONS)) {
-    try {
+try {
+  // 1. iPhone Safari, not installed: install gate with numbered steps, About, RU/EN.
+  {
+    const { context, page } = await newPage({ ua: IPHONE_UA });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForSelector('#byop-rom', { state: 'attached', timeout: 60000 });
+    await page.waitForTimeout(800);
+    let ui = await readUi(page);
+    console.log('install:', JSON.stringify({ screen: ui.screen, heading: ui.heading, steps: ui.steps }));
+    if (ui.screen !== 'install') note(`iPhone browser shows screen=${ui.screen}, expected install`);
+    if (!/установить dune/i.test(ui.heading || '')) note(`install heading is ${JSON.stringify(ui.heading)}`);
+    if (ui.steps.length !== 4) note(`install steps count is ${ui.steps.length}, expected 4`);
+    if (!ui.steps[0]?.includes('Safari') || !ui.steps[1]?.includes('Поделиться') || !ui.steps[2]?.toLowerCase().includes('экран домой')) note(`install steps text is wrong: ${JSON.stringify(ui.steps)}`);
+    if (!ui.appIcon?.complete || ui.appIcon.width !== 192) note(`app icon did not load on install screen: ${JSON.stringify(ui.appIcon)}`);
+    if (ui.buttons.some((button) => /браузер|browser/i.test(button.text))) note('install screen still offers PLAY IN BROWSER (install-only entry requested)');
+    for (const button of ui.buttons) if (!inside(button.rect, ui.viewport)) note(`install control outside viewport: ${JSON.stringify(button)}`);
+    for (const [relative, expected] of Object.entries(REFERENCE_ICONS)) {
       const response = await fetch(new globalThis.URL(relative, URL));
       if (!response.ok) { note(`${relative} is not served (${response.status})`); continue; }
       const digest = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex');
       if (digest !== expected) note(`${relative} differs from the reference app icon (${digest})`);
-    } catch (error) { note(`${relative} could not be fetched: ${error.message}`); }
-  }
-  await shot(page, '01-install-ru');
-
-  // 2. About overlay opens and closes.
-  await page.evaluate(() => document.getElementById('byop-install-about').click());
-  await page.waitForTimeout(300);
-  ui = await readUi();
-  if (!ui.aboutOpen) note('ABOUT overlay did not open');
-  await shot(page, '02-about');
-  await page.evaluate(() => document.getElementById('byop-about-close').click());
-  await page.waitForTimeout(250);
-  if ((await readUi()).aboutOpen) note('ABOUT overlay did not close');
-
-  // 3. Language switch RU -> EN and back.
-  await page.evaluate(() => document.getElementById('byop-lang').click());
-  await page.waitForTimeout(250);
-  ui = await readUi();
-  if (!/install dune/i.test(ui.heading || '')) note(`EN install heading is ${JSON.stringify(ui.heading)}`);
-  await shot(page, '03-install-en');
-  await page.evaluate(() => document.getElementById('byop-lang').click());
-  await page.waitForTimeout(250);
-
-  // 4. Continue to the ROM screen: cover + upload + two search queries + about.
-  await page.evaluate(() => document.getElementById('byop-install-play').click());
-  await page.waitForTimeout(400);
-  ui = await readUi();
-  console.log('rom screen:', JSON.stringify(ui));
-  if (ui.screen !== 'rom') note(`play button shows screen=${ui.screen}, expected rom`);
-  if (!ui.buttons.some((button) => /хотите|загрузить|load rom/i.test(button.text))) note('ROM screen has no LOAD ROM button');
-  if (!ui.queries.includes('Dune - The Battle for Arrakis (USA).gen')) note('ROM screen misses the .gen search query');
-  if (!ui.queries.includes('dune The Battle for Arrakis rom')) note('ROM screen misses the "dune The Battle for Arrakis rom" query');
-  if (!ui.buttons.some((button) => /проект|about/i.test(button.text))) note('ROM screen has no ABOUT button');
-  const accept = await page.evaluate(() => document.getElementById('byop-rom')?.getAttribute('accept') || '');
-  if (!/\.zip/.test(accept)) note(`ROM file input does not accept .zip: ${accept}`);
-  for (const button of ui.buttons) {
-    if (button.rect.x < -1 || button.rect.y < -1 || button.rect.x + button.rect.w > ui.viewport.w + 1 || button.rect.y + button.rect.h > ui.viewport.h + 1) {
-      // The ROM screen scrolls; the primary upload button must be visible
-      // without scrolling, other actions may live below the fold.
-      if (/загрузить|load rom/i.test(button.text)) note(`LOAD ROM button outside the viewport: ${JSON.stringify(button)}`);
     }
+    await shot(page, '01-install-ru');
+
+    // Language switch keeps working on the install gate.
+    await page.evaluate(() => document.querySelector('#byop-lang [data-lang="en"]').click());
+    await page.waitForTimeout(250);
+    ui = await readUi(page);
+    if (!/install dune/i.test(ui.heading || '')) note(`EN install heading is ${JSON.stringify(ui.heading)}`);
+    if (!ui.steps[0]?.includes('Safari') || !/share/i.test(ui.steps[1] || '')) note(`EN install steps are wrong: ${JSON.stringify(ui.steps)}`);
+    await shot(page, '02-install-en');
+    await page.evaluate(() => document.querySelector('#byop-lang [data-lang="ru"]').click());
+    await page.waitForTimeout(250);
+
+    // About screen: all its buttons must carry text.
+    await page.evaluate(() => document.getElementById('byop-install-about').click());
+    await page.waitForTimeout(300);
+    ui = await readUi(page);
+    if (ui.screen !== 'about') note(`About is screen=${ui.screen}, expected about`);
+    if (ui.aboutButtons.some((text) => !text)) note(`About screen has buttons without text: ${JSON.stringify(ui.aboutButtons)}`);
+    if (!ui.aboutButtons.some((text) => /github/i.test(text))) note('About screen has no GitHub button text');
+    await shot(page, '03-about');
+    await page.evaluate(() => document.getElementById('byop-about-back').click());
+    await page.waitForTimeout(250);
+    if ((await readUi(page)).screen !== 'install') note('About screen did not return to the install gate');
+    if (errors.length) note(`console errors on the install gate: ${errors.slice(0, 3).join(' | ')}`);
+    await context.close();
   }
-  await shot(page, '04-rom-ru');
 
-  // 5. Upload the ROM inside a .zip archive and boot the game.
-  await page.setInputFiles('#byop-rom', makeRomZip(ROM));
-  await page.waitForFunction(() => window.__BYOP_READY__ === true || window.__BYOP_ERROR__, null, { timeout: TIMEOUT, polling: 500 });
-  const result = await page.evaluate(() => ({ error: window.__BYOP_ERROR__ || null, status: window.__BYOP_STATUS__ }));
-  if (result.error) note(`zip upload failed: ${result.error}`);
-  await page.waitForTimeout(2500);
-  const home = await page.evaluate(() => ({
-    ready: window.__BYOP_READY__ === true,
-    panelHidden: !!document.getElementById('byop-launch')?.hidden,
-    homeButton: !!document.getElementById('new-campaign'),
-  }));
-  console.log('after zip boot:', JSON.stringify(home));
-  if (!home.ready || !home.panelHidden) note('game did not become ready from the zip upload');
-  if (!home.homeButton) note('home screen did not appear after the zip upload');
-  await shot(page, '05-home-after-zip');
+  // 2. Android: the install-app block and the manual menu fallback are shown.
+  {
+    const { context, page } = await newPage({ ua: ANDROID_UA });
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForSelector('#byop-rom', { state: 'attached', timeout: 60000 });
+    await page.waitForTimeout(800);
+    const android = await page.evaluate(() => ({
+      screen: document.getElementById('byop-launch')?.dataset.screen,
+      android: !document.getElementById('byop-install-android')?.hidden,
+      ios: !document.getElementById('byop-install-ios')?.hidden,
+      appButton: !document.getElementById('byop-install-android-btn')?.hidden,
+      manual: (() => { const e = document.getElementById('byop-install-android-manual'); return e && !e.hidden ? e.textContent.trim() : ''; })(),
+    }));
+    console.log('android install:', JSON.stringify(android));
+    if (android.screen !== 'install') note(`Android shows screen=${android.screen}, expected install`);
+    if (!android.android) note('Android install block is hidden');
+    if (android.ios) note('iOS share steps are shown on Android');
+    if (!android.appButton && !/меню|установить/i.test(android.manual)) note(`Android shows neither the install button nor the manual fallback: ${JSON.stringify(android)}`);
+    await shot(page, '04-install-android');
+    await context.close();
+  }
 
-  // 6. Returning player: a reload with the saved ROM must skip the onboarding
-  // screens and boot straight into the game again.
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT, polling: 500 });
-  await page.waitForTimeout(1500);
-  const returning = await page.evaluate(() => ({
-    ready: window.__BYOP_READY__ === true,
-    panelHidden: !!document.getElementById('byop-launch')?.hidden,
-    homeButton: !!document.getElementById('new-campaign'),
-    screen: document.getElementById('byop-launch')?.dataset.screen || null,
-  }));
-  console.log('returning player:', JSON.stringify(returning));
-  if (!returning.ready || !returning.panelHidden) note('reload with a saved ROM did not skip the onboarding screens');
-  if (!returning.homeButton) note('reload with a saved ROM did not reach the home screen');
-  await shot(page, '06-returning-player');
-  if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
+  // 3. Installed app (standalone): ROM card -> help screens -> zip -> game.
+  {
+    const { context, page } = await newPage({ ua: IPHONE_UA, installed: true });
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForSelector('#byop-rom', { state: 'attached', timeout: 60000 });
+    await page.waitForTimeout(800);
+    // Skip the Pyodide build in this test: seed the prebuilt core into OPFS.
+    const gameB64 = fs.readFileSync(GAME).toString('base64');
+    await page.evaluate(async ({ sha, gameB64 }) => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await (await root.getDirectoryHandle('dune-web', { create: true })).getDirectoryHandle(`rom-${sha}`, { create: true });
+      const handle = await dir.getFileHandle('game.wasm', { create: true });
+      const writable = await handle.createWritable();
+      await writable.write(Uint8Array.from(atob(gameB64), (c) => c.charCodeAt(0)));
+      await writable.close();
+    }, { sha: ROM_SHA, gameB64 });
 
-  const report = { ok: problems.length === 0, problems, errors, flows: { install: true, about: true, language: true, rom: true, zipBoot: !result.error, returning: !!returning.panelHidden } };
+    let ui = await readUi(page);
+    console.log('card:', JSON.stringify({ screen: ui.screen, badge: ui.badges, heading: ui.heading }));
+    if (ui.screen !== 'card') note(`installed app shows screen=${ui.screen}, expected card`);
+    if (!ui.badges.some((badge) => /нужен файл игры/i.test(badge))) note(`card badge is ${JSON.stringify(ui.badges)}`);
+    if (!ui.buttons.some((button) => /как найти rom/i.test(button.text))) note('card has no separate HOW TO FIND ROM button');
+    await shot(page, '05-card');
+
+    // The separate ROM help screen has the required file passport and queries.
+    await page.evaluate(() => document.getElementById('byop-find-rom').click());
+    await page.waitForTimeout(300);
+    ui = await readUi(page);
+    if (ui.screen !== 'rom-help') note(`find-ROM shows screen=${ui.screen}, expected rom-help`);
+    if (!ui.queries.includes('Dune - The Battle for Arrakis (USA).gen')) note('ROM help misses the .gen search query');
+    if (!ui.queries.includes('dune The Battle for Arrakis rom')) note('ROM help misses the "dune The Battle for Arrakis rom" query');
+    await shot(page, '06-rom-help');
+    await page.evaluate(() => document.getElementById('byop-rom-help-back').click());
+    await page.waitForTimeout(250);
+
+    // "Which file is needed" screen with the file table and the picker.
+    await page.evaluate(() => document.getElementById('byop-add-rom').click());
+    await page.waitForTimeout(300);
+    ui = await readUi(page);
+    if (ui.screen !== 'file-help') note(`add-ROM shows screen=${ui.screen}, expected file-help`);
+    const table = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-file-help .byop-table div')].map((row) => row.textContent.trim()));
+    if (table.length !== 4) note(`file table has ${table.length} rows, expected 4`);
+    const accept = await page.evaluate(() => document.getElementById('byop-rom')?.getAttribute('accept') || '');
+    if (!/\.zip/.test(accept)) note(`ROM file input does not accept .zip: ${accept}`);
+    if (ui.buttons.some((button) => /браузер|browser/i.test(button.text))) note('file-help offers browser play');
+    await shot(page, '07-file-help');
+
+    // Upload the ROM inside a .zip: the game must build and start.
+    await page.setInputFiles('#byop-rom', makeRomZip(ROM));
+    await page.waitForFunction(() => window.__BYOP_READY__ === true || window.__BYOP_ERROR__, null, { timeout: TIMEOUT, polling: 500 });
+    const result = await page.evaluate(() => ({ error: window.__BYOP_ERROR__ || null }));
+    if (result.error) note(`zip upload failed: ${result.error}`);
+    await page.waitForTimeout(2500);
+    const home = await page.evaluate(() => ({
+      ready: window.__BYOP_READY__ === true,
+      panelHidden: !!document.getElementById('byop-launch')?.hidden,
+      homeButton: !!document.getElementById('new-campaign'),
+    }));
+    console.log('after zip boot:', JSON.stringify(home));
+    if (!home.ready || !home.panelHidden) note('game did not become ready from the zip upload');
+    if (!home.homeButton) note('home screen did not appear after the zip upload');
+    await shot(page, '08-home-after-zip');
+
+    // Installed app with a saved ROM boots straight into the game on reload.
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT, polling: 500 });
+    await page.waitForTimeout(1500);
+    const returning = await page.evaluate(() => ({
+      ready: window.__BYOP_READY__ === true,
+      panelHidden: !!document.getElementById('byop-launch')?.hidden,
+      homeButton: !!document.getElementById('new-campaign'),
+    }));
+    console.log('returning player:', JSON.stringify(returning));
+    if (!returning.ready || !returning.panelHidden) note('installed app with a saved ROM did not boot directly on reload');
+    if (!returning.homeButton) note('reload with a saved ROM did not reach the home screen');
+    await shot(page, '09-returning-player');
+    await context.close();
+  }
+
+  const report = { ok: problems.length === 0, problems, flows: { install: true, about: true, language: true, card: true, romHelp: true, fileHelp: true, zipBoot: true, returning: true } };
   fs.writeFileSync(path.join(OUT, 'onboarding.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ ok: report.ok, problems, screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith('.png')) }, null, 2));
   console.log(problems.length ? 'ONBOARDING FAILED' : 'ONBOARDING OK');

@@ -152,7 +152,8 @@ def build_checks(args):
     add("browser-onboarding", "Browser: install offer and ROM screens (.gen/.zip)",
         ["node", "tests/browser/onboarding.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"ONBOARD_PORT": "4619"}, artifacts=[("onboarding", "test-results/onboarding")],
-        evidence=("onboarding.json", "01-install-ru.png", "04-rom-ru.png", "02-about.png"))
+        evidence=("onboarding.json", "01-install-ru.png", "04-install-android.png", "05-card.png",
+                  "06-rom-help.png", "07-file-help.png", "03-about.png", "08-home-after-zip.png"))
 
     quick = {"no-game-data", "py-compile", "workspace", "saves", "input", "audio",
              "wasm-z80", "browser-screens", "browser-start"}
