@@ -43,6 +43,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
     this.lastL = 0;
     this.lastR = 0;
     this.startFade = 0;
+    this.muted = false;
     this.step = RUNTIME_RATE / sampleRate;
     this.port.onmessage = (event) => this.handle(event.data);
     this.port.postMessage({ type: 'ready', sampleRate, runtimeRate: RUNTIME_RATE });
@@ -85,6 +86,13 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       return;
     }
     if (message.type === 'flush') { this.reset(); return; }
+    if (message.type === 'muted') {
+      // The host fades the output to zero during a fast-forwarded transition;
+      // let the ring drain naturally under that fade but do not count the
+      // starvation as an underrun (it is intended silence, not a glitch).
+      this.muted = !!message.value;
+      return;
+    }
     if (message.type === 'playing') {
       this.playing = !!message.value;
       if (!this.playing) this.reset();
@@ -164,6 +172,17 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       }
     }
     if (i < total) {
+      if (this.muted) {
+        // Intended host-side mute (transition fast-forward): drain and output
+        // silence without reporting an underrun or priming a fade.
+        this.count = 0;
+        this.phase = 0;
+        this.lastL = 0;
+        this.lastR = 0;
+        left.fill(0, i);
+        if (right !== left) right.fill(0, i);
+        return true;
+      }
       // Underrun: fade the last sample over the remainder instead of a click.
       const remaining = total - i;
       for (let k = 0; k < remaining; k += 1) {

@@ -96,12 +96,37 @@ try {
   await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT, polling: 1000 });
   await page.waitForTimeout(2000);
 
+  // A plain HTML frontend switch (campaign -> house -> mission) must not touch
+  // the audio: the transition-turbo fix only fast-forwards real native routes,
+  // so the music keeps playing across these DOM-only switches. Regression for
+  // the "sound hiccups on NEW CAMPAIGN" report (runtime audit test-results/audit-audio3).
+  const auditFrontSwitch = async (label, click) => {
+    await click();
+    const result = await page.evaluate(async () => {
+      const t0 = performance.now();
+      const out = { minGain: 1, turboSamples: 0, samples: 0 };
+      while (performance.now() - t0 < 750) {
+        const audio = window.__DUNE_HOST?.audio;
+        out.samples += 1;
+        const gain = audio?.gainLevel ?? 1;
+        if (gain < out.minGain) out.minGain = gain;
+        if (audio?.turbo) out.turboSamples += 1;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      out.underruns = window.__DUNE_HOST?.audio?.workletStats?.underruns ?? 0;
+      return out;
+    });
+    if (result.minGain < 0.95) note(`${label}: HTML screen switch ducked the audio (min gain ${result.minGain.toFixed(2)})`);
+    if (result.turboSamples > 0) note(`${label}: HTML screen switch engaged transition turbo (${result.turboSamples} samples)`);
+    return result;
+  };
+
   // Real player path to an armed mission: campaign -> house -> mission -> START
   // -> briefing pages -> PROCEED.
-  await page.evaluate(() => document.getElementById('new-campaign').click());
-  await page.waitForTimeout(900);
-  await page.evaluate(() => document.getElementById('house-1').click());
-  await page.waitForTimeout(900);
+  const frontHomeHouses = await auditFrontSwitch('home->houses', () => page.evaluate(() => document.getElementById('new-campaign').click()));
+  await page.waitForTimeout(250);
+  const frontHousesMissions = await auditFrontSwitch('houses->missions', () => page.evaluate(() => document.getElementById('house-1').click()));
+  await page.waitForTimeout(250);
   await page.evaluate(() => document.getElementById('mission-1').click());
   await page.waitForTimeout(900);
   await page.locator('#native-confirmation .confirmation-actions button').first().click().catch(() => {});
@@ -284,7 +309,7 @@ try {
   }
 
   if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
-  const report = { ok: problems.length === 0, problems, map: mapState, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors, audio: mapState.audio };
+  const report = { ok: problems.length === 0, problems, map: mapState, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors, audio: mapState.audio, frontSwitches: { homeHouses: frontHomeHouses, housesMissions: frontHousesMissions } };
   fs.writeFileSync(path.join(OUT, 'phone.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ ok: report.ok, problems, screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith('.png')) }, null, 2));
   console.log(problems.length ? 'PHONE PRESENTATION FAILED' : 'PHONE PRESENTATION OK');

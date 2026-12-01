@@ -80,6 +80,43 @@ try {
     exports.dune_web_pan(x, y);
     exports.dune_web_end();
   }, [dx, dy]);
+  // Read the white map-frame overlay: which device-pixel columns/rows contain
+  // a continuous white hairline (the playable mission rectangle edge).
+  const readBorder = () => page.evaluate(() => {
+    const overlay = document.getElementById('map-frame');
+    const canvas = document.getElementById('canvas');
+    if (!overlay || !overlay.width || overlay.style.display === 'none') return { visible: false, cols: [], rows: [], w: 0, h: 0 };
+    const ctx = overlay.getContext('2d');
+    const { width: w, height: h } = overlay;
+    let data;
+    try { data = ctx.getImageData(0, 0, w, h).data; } catch { return { visible: true, cols: [], rows: [], w, h, readError: true }; }
+    const isWhite = (i) => data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245 && data[i + 3] > 200;
+    const colCounts = new Uint32Array(w);
+    const rowCounts = new Uint32Array(h);
+    for (let y = 0; y < h; y += 3) {
+      const row = y * w;
+      for (let x = 0; x < w; x += 1) if (isWhite((row + x) * 4)) colCounts[x] += 1;
+    }
+    for (let x = 0; x < w; x += 3) {
+      for (let y = 0; y < h; y += 1) if (isWhite((y * w + x) * 4)) rowCounts[y] += 1;
+    }
+    const sampleRows = Math.ceil(h / 3) * 0.8;
+    const sampleCols = Math.ceil(w / 3) * 0.8;
+    const cols = [];
+    for (let x = 0; x < w; x += 1) if (colCounts[x] >= sampleRows) cols.push(x);
+    const rows = [];
+    for (let y = 0; y < h; y += 1) if (rowCounts[y] >= sampleCols) rows.push(y);
+    const thicknessOf = (list, at) => {
+      let n = 0;
+      const start = list.indexOf(at);
+      if (start < 0) return 0;
+      let i = start;
+      while (i >= 0 && list[i] >= at - 8) i -= 1;
+      for (let k = i + 1; k < list.length; k += 1) { n += 1; if (k + 1 >= list.length || list[k + 1] !== list[k] + 1) break; }
+      return n;
+    };
+    return { visible: true, cols, rows, w, h, colThickness: cols.length ? thicknessOf(cols, cols[0]) : 0, rowThickness: rows.length ? thicknessOf(rows, rows[0]) : 0 };
+  });
   const view = (state) => {
     const camera = state.camera || {};
     const worldW = camera.worldWidth || 320, worldH = camera.worldHeight || 693;
@@ -130,6 +167,8 @@ try {
     yMax: start.bounds.yMax - (wh - 224) / 2 + marginY,
   };
   console.log('expected clamps:', JSON.stringify(expected), 'bounds:', JSON.stringify(start.bounds));
+  const centerBorder = await readBorder();
+  if (centerBorder.cols.length || centerBorder.rows.length) note(`map-frame border is visible in the map centre: cols=${centerBorder.cols.length} rows=${centerBorder.rows.length}`);
   await shot('00-center.png');
 
   // 1. Pan to each extreme and check the clamp + that the view reaches past the
@@ -162,6 +201,24 @@ try {
     if (key === 'xMax' && viewEdge < start.bounds.xMax + 320 + margin - tolerance) note(`${name}: view right ${viewEdge} does not reach the overscan strip`);
     if (key === 'yMin' && viewEdge > start.bounds.yMin - margin + tolerance) note(`${name}: view top ${viewEdge} does not reach the overscan strip`);
     if (key === 'yMax' && viewEdge < start.bounds.yMax + 224 + margin - tolerance) note(`${name}: view bottom ${viewEdge} does not reach the overscan strip`);
+    await page.waitForTimeout(300);
+    const border = await readBorder();
+    const edgeWorld = key === 'xMin' ? start.bounds.xMin : key === 'xMax' ? start.bounds.xMax + 320
+      : key === 'yMin' ? start.bounds.yMin : start.bounds.yMax + 224;
+    if (key === 'xMin' || key === 'xMax') {
+      const expectedPhysical = ((edgeWorld - state.camera.left) * state.camera.scale) * (state.canvas.w / W);
+      const hit = border.cols.some((x) => Math.abs(x - expectedPhysical) <= 2);
+      if (!border.cols.length) note(`${name}: map-frame white border is missing at the map edge`);
+      else if (!hit) note(`${name}: map-frame border at ${border.cols.join(',')} px, expected ~${expectedPhysical.toFixed(1)} px`);
+      else if (border.colThickness > 4) note(`${name}: map-frame border is ${border.colThickness} device px thick (expected <=4)`);
+    } else {
+      const expectedPhysical = ((edgeWorld - state.camera.top) * state.camera.scale) * (state.canvas.h / H);
+      const hit = border.rows.some((y) => Math.abs(y - expectedPhysical) <= 2);
+      if (!border.rows.length) note(`${name}: map-frame white border is missing at the map edge`);
+      else if (!hit) note(`${name}: map-frame border at ${border.rows.join(',')} px, expected ~${expectedPhysical.toFixed(1)} px`);
+      else if (border.rowThickness > 4) note(`${name}: map-frame border is ${border.rowThickness} device px thick (expected <=4)`);
+    }
+
     await shot(`${name}.png`);
   }
   // 2. Corner: both axes at once (left + bottom keeps map content on screen).
@@ -270,6 +327,11 @@ try {
   // 5. Pause round-trip still re-centres the camera from the native camera.
   await page.evaluate(() => document.getElementById('native-menu').click());
   await page.waitForTimeout(1600);
+  const pausedBorder = await page.evaluate(() => {
+    const overlay = document.getElementById('map-frame');
+    return { display: overlay ? getComputedStyle(overlay).display : 'missing' };
+  });
+  if (pausedBorder.display !== 'none') note(`map-frame border is still drawn on the pause screen: display=${pausedBorder.display}`);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(2000);
   const resumed = await read();

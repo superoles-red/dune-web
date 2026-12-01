@@ -668,6 +668,99 @@ function deferredFrontendFixture(host, romSha, gameSha, stateRef) {
  * `_dune_web_audio_worklet`, …).  The few APIs that also need host bookkeeping
  * are wrapped explicitly.
  */
+/* ------------------------------------------------------- map field frame --- */
+
+/**
+ * Thin white line around the playable mission rectangle.
+ *
+ * The map overscan lets the player pan a little past the mission rectangle into
+ * the black surround (runtime/adapters/em_web_camera.h). The reference old port
+ * outlined its playfield; the user asked for the same neat hairline now that the
+ * black strip is reachable. The line is drawn on a separate pointer-events:none
+ * canvas above the game canvas, in device pixels: 1 CSS pixel wide, pure white,
+ * at the exact mission-rectangle edges (native camera bounds + the native
+ * 320x224 viewport). It only shows while a map edge is inside the viewport, so
+ * it never appears inside the world or on menus; no mask/no fake cells.
+ *
+ * The rectangle is read from the native game RAM (the same words the game uses
+ * to clamp its own camera): $E400/$E402 = camera x min/max, $E3FC/$E3FE = y.
+ * Presentation only: nothing here feeds back into the emulated game.
+ */
+function installMapBorder(host) {
+  const canvas = document.getElementById('canvas');
+  if (!canvas || !document.body) return;
+  document.getElementById('map-frame')?.remove();
+  const overlay = document.createElement('canvas');
+  overlay.id = 'map-frame';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none';
+  document.body.append(overlay);
+  const ctx = overlay.getContext('2d');
+  if (!ctx) return;
+  let rect = null;
+  let rectReadAt = 0;
+  let lastActive = null;
+  const readRect = () => {
+    try {
+      const fields = host.abi?.fields || {};
+      if (!host.exports?.dune_cpu_ptr || fields.OFF_RAM == null) return null;
+      const base = host.exports.dune_cpu_ptr() + fields.OFF_RAM;
+      const view = new DataView(host.memory.buffer);
+      const word = (offset) => view.getUint16(base + offset, false);
+      const xMin = word(0xe400), xMax = word(0xe402);
+      const yMin = word(0xe3fc), yMax = word(0xe3fe);
+      if (!(xMax > xMin) || !(yMax > yMin)) return null;
+      return { xMin, xMax: xMax + 320, yMin, yMax: yMax + 224 };
+    } catch { return null; }
+  };
+  const clear = () => {
+    if (overlay.width) ctx.clearRect(0, 0, overlay.width, overlay.height);
+    if (lastActive !== false) overlay.style.display = 'none';
+    lastActive = false;
+  };
+  const draw = () => {
+    const ui = window.__DUNE_UI__;
+    const hostRef = window.__DUNE_HOST || host;
+    const camera = ui && ui.view === 'native' && ui.displayed === 'map' && hostRef?.cameraDebug ? hostRef.cameraDebug() : null;
+    if (!camera || !camera.map || !(camera.worldWidth > 0) || !(camera.scale > 0)) { clear(); return; }
+    const bounds = canvas.getBoundingClientRect();
+    if (!(bounds.width > 0) || !(bounds.height > 0)) { clear(); return; }
+    // object-fit: contain letterboxes when the backing aspect differs from the
+    // CSS box (native 320x224 frames). The border only makes sense when the
+    // expanded world raster fills the box, so require matching aspects.
+    if (Math.abs(canvas.width / canvas.height - bounds.width / bounds.height) > 0.02) { clear(); return; }
+    const now = performance.now();
+    if (!rect || now - rectReadAt > 1000) { rect = readRect(); rectReadAt = now; }
+    if (!rect) { clear(); return; }
+    if (overlay.width !== canvas.width) overlay.width = canvas.width;
+    if (overlay.height !== canvas.height) overlay.height = canvas.height;
+    if (lastActive !== true) overlay.style.display = 'block';
+    lastActive = true;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    const sx = overlay.width / bounds.width;
+    const sy = overlay.height / bounds.height;
+    const scaleX = camera.scale * sx;
+    const scaleY = camera.scale * sy;
+    const thickness = Math.max(1, Math.ceil(Math.min(sx, sy)));
+    ctx.fillStyle = '#ffffff';
+    const toX = (worldX) => (worldX - camera.left) * scaleX;
+    const toY = (worldY) => (worldY - camera.top) * scaleY;
+    for (const worldX of [rect.xMin, rect.xMax]) {
+      const x = Math.round(toX(worldX));
+      if (x < -thickness || x > overlay.width + thickness) continue;
+      ctx.fillRect(x === overlay.width ? x - thickness : x, 0, thickness, overlay.height);
+    }
+    for (const worldY of [rect.yMin, rect.yMax]) {
+      const y = Math.round(toY(worldY));
+      if (y < -thickness || y > overlay.height + thickness) continue;
+      ctx.fillRect(0, y === overlay.height ? y - thickness : y, overlay.width, thickness);
+    }
+  };
+  const frame = () => { draw(); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+  window.addEventListener('beforeunload', () => { overlay.remove(); }, { once: true });
+}
+
 function attachFacade(Module, host) {
   if (!Module || Module.__byopAttached) return Module;
   Module.__byopAttached = true;
@@ -961,6 +1054,9 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     }
     host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
     host.start();
+    // Hairline frame around the playable map rectangle (visible in the
+    // overscan strip at the map edges; SPEC docs/specs/audio-ui-indicators.md R7).
+    installMapBorder(host);
 
     // Respect the player's saved MUSIC/SOUND levels instead of forcing 100%.
     const savedAudioLevels = () => {
@@ -1210,8 +1306,16 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // Boost only while the transition still hides the game. As soon as the
       // reveal starts, glide back to real time; the fade masks the tail so the
       // player never sees units sped up (pause -> resume regression).
-      const covered = !!(ui.busy || ui.pendingScreen || ui.building?.transitioning || ui.building?.holdFrame
-        || (ui.curtain?.active && !ui.curtain?.revealing));
+      // Only a native route/building transition needs the emulation boost. A
+      // plain HTML screen switch (home -> houses -> missions, LANGUAGES, help)
+      // sets ui.busy and runs a curtain fade, but the game is not waiting for
+      // anything native; boosting there only made the audio bridge duck/flush
+      // the music for a DOM-only switch, which the player heard as a hiccup.
+      // The audio-timeline audit (test-results/audit-audio3) measured 240-300 ms
+      // of audible music cut on those switches before this guard.
+      const curtainBlocking = !!(ui.curtain?.active && !ui.curtain?.revealing);
+      const nativeWork = !!(ui.pendingScreen || ui.building?.transitioning || ui.building?.holdFrame);
+      const covered = nativeWork && (ui.busy || curtainBlocking || nativeWork);
       if (!covered && ui.curtain?.revealing) {
         // The fade is already uncovering the game: drop straight to real time
         // so the player never sees units move at turbo speed after a resume.
