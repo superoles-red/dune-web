@@ -6,6 +6,8 @@ export const UI_RU={
  'INSTALL GAME':'УСТАНОВИТЬ ИГРУ','SOURCE CODE':'ИСХОДНЫЙ КОД',
  'UPDATE GAME':'ОБНОВИТЬ ИГРУ',
  'UPDATE READY.':'ОБНОВЛЕНИЕ ГОТОВО.',
+ 'LATEST VERSION IS ALREADY INSTALLED.':'У ВАС УЖЕ ПОСЛЕДНЯЯ ВЕРСИЯ ИГРЫ.',
+ 'CHECKING FOR UPDATES...':'ПРОВЕРЯЕМ ОБНОВЛЕНИЯ...',
  'NEW VERSION READY. UPDATE WHEN YOU FINISH PLAYING.':'НОВАЯ ВЕРСИЯ ГОТОВА. ЗАВЕРШИВ ИГРУ, ВЫБЕРИТЕ ОБНОВЛЕНИЕ В НАСТРОЙКАХ.',
  'OFFLINE GAME READY.':'ИГРА ГОТОВА К РАБОТЕ БЕЗ ИНТЕРНЕТА.',
  'DOWNLOADING OFFLINE GAME...':'ЗАГРУЗКА ИГРЫ ДЛЯ ОФЛАЙН...',

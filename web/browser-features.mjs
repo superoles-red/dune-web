@@ -65,18 +65,52 @@ export class BrowserFeatures {
   return this.updateCheck;
  }
  updateGame({automatic=false}={}){this.updateNow?.({automatic});}
+ async currentBuild(){return String(this.doc?.querySelector?.('meta[name="dune-build"]')?.content||'');}
+ async deployedBuild(){
+  // Fetch the HTML that is actually deployed right now, bypassing every cache:
+  // a unique query defeats HTTP/SW caches, `no-store` defeats the Pages 10-min
+  // HTML cache, and the shell worker serves this path network-first.
+  try{
+   const response=await this.win.fetch('./index.html?update-check='+Date.now(),{cache:'no-store'});
+   if(!response?.ok)return {reachable:false,build:''};
+   const html=await response.text();
+   return {reachable:true,build:(html.match(/<meta name="dune-build" content="([^"]*)">/)||[])[1]||''};
+  }catch{return {reachable:false,build:''};}
+ }
+ async forceUpdate(reloadBuild){
+  // Drop the old offline graph (worker registrations + caches) and reload with a
+  // cache-busting query so neither the service worker nor the Pages HTML cache
+  // can serve the previous version after the update.
+  const registrations=await this.nav?.serviceWorker?.getRegistrations?.()||[];
+  await Promise.all(registrations.map(r=>r.update?.().catch(()=>{})));
+  for(const r of registrations)(r.waiting||r.installing)?.postMessage({type:'SKIP_WAITING'});
+  try{const keys=await this.win?.caches?.keys?.()||[];await Promise.all(keys.map(k=>this.win.caches.delete(k)));}catch{/* caches optional */}
+  await Promise.all(registrations.map(r=>r.unregister?.().catch(()=>{})));
+  const url=new URL(this.win.location.href);
+  url.searchParams.set('v',reloadBuild||String(Date.now()));
+  this.win.location.replace(url.href);
+ }
  async updateNow({automatic=false}={}){
   if(this.updating)return this.updating;
   this.updating=(async()=>{
-   this.state.status='downloading';this.state.preparing=true;this.lastWorkerError=null;this.emit();
+   this.lastWorkerError=null;this.state.status='updating';this.state.preparing=true;this.emit();
    try{
-    const registrations=await this.nav?.serviceWorker?.getRegistrations?.()||[];
-    await Promise.all(registrations.map(r=>r.update?.().catch(()=>{})));
-    for(const r of registrations)(r.waiting||r.installing)?.postMessage({type:'SKIP_WAITING'});
-    try{const keys=await this.win?.caches?.keys?.()||[];await Promise.all(keys.map(k=>this.win.caches.delete(k)));}catch{/* caches optional */}
-    await Promise.all(registrations.map(r=>r.unregister?.().catch(()=>{})));
-   }catch(error){this.lastWorkerError=error?.message||String(error);}
-   this.win?.location?.reload?.();
+    const current=await this.currentBuild();
+    const deployed=await this.deployedBuild();
+    this.lastUpdateCheck={at:Date.now(),current,deployed:deployed.build,reachable:deployed.reachable,updated:false};
+    if(deployed.reachable&&deployed.build&&deployed.build===current){
+     // The player is already on the latest deployed build: say so instead of
+     // reloading and re-downloading the same version.
+     Object.assign(this.state,{status:'latest',preparing:false,checkedBuild:deployed.build});
+     this.emit();return;
+    }
+    this.lastUpdateCheck.updated=true;
+    this.state.status='downloading';this.state.preparing=true;this.emit();
+    await this.forceUpdate(deployed.build);
+   }catch(error){
+    this.lastWorkerError=error?.message||String(error);
+    Object.assign(this.state,{status:'error',preparing:false});this.emit();
+   }finally{this.updating=null;}
   })();
   return this.updating;
  }

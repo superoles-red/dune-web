@@ -92,7 +92,7 @@ export class GameInterface {
   this.pendingGameUpdate=!!s.updateAvailable;
   // The settled Home route opens the single update page without an extra toast.
   if(this.view!=='platform')return;
-  let status=s.status==='ready'?'OFFLINE GAME READY.':s.status==='downloading'?'DOWNLOADING OFFLINE GAME...':s.status==='error'?'OFFLINE DOWNLOAD FAILED. TRY AGAIN.':'USE UPDATE GAME TO DOWNLOAD THE OFFLINE COPY.';
+  let status=s.status==='ready'?'OFFLINE GAME READY.':s.status==='latest'?'LATEST VERSION IS ALREADY INSTALLED.':s.status==='updating'?'CHECKING FOR UPDATES...':s.status==='downloading'?'DOWNLOADING OFFLINE GAME...':s.status==='error'?'OFFLINE DOWNLOAD FAILED. TRY AGAIN.':'USE UPDATE GAME TO DOWNLOAD THE OFFLINE COPY.';
   status=this.art.displayText(status)+(s.status==='downloading'&&s.total?' '+s.loaded+' / '+s.total:'');
   const update=s.updateAvailable||s.restartRequired?this.art.displayText('UPDATE READY.'):'';
   this.liveText=false;this.messageText=[this.platformNotice,update,status].filter((text,index,all)=>text&&all.indexOf(text)===index).join('\n\n');this.message.hidden=false;this.element.dataset.hasMessage='true';this.drawMessage();

@@ -120,7 +120,28 @@ try {
       for (let k = i + 1; k < list.length; k += 1) { n += 1; if (k + 1 >= list.length || list[k + 1] !== list[k] + 1) break; }
       return n;
     };
-    return { visible: true, cols, rows, w, h, colThickness: cols.length ? thicknessOf(cols, cols[0]) : 0, rowThickness: rows.length ? thicknessOf(rows, rows[0]) : 0 };
+    // The map frame must run UNDER the minimap: no line pixels may remain in
+    // the minimap rectangle (the minimap is drawn by the native frame below).
+    let minimapOverlap = 0;
+    let minimapVisible = false;
+    try {
+      const host = window.__DUNE_HOST;
+      const camera = host?.cameraDebug?.();
+      const minimap = camera?.minimap;
+      if (minimap && minimap.visible && minimap.width > 0) {
+        minimapVisible = true;
+        const sx = w / document.getElementById('canvas').getBoundingClientRect().width;
+        const sy = h / document.getElementById('canvas').getBoundingClientRect().height;
+        const x0 = Math.max(0, Math.round(minimap.x * sx));
+        const y0 = Math.max(0, Math.round(minimap.y * sy));
+        const x1 = Math.min(w - 1, Math.round((minimap.x + minimap.width) * sx));
+        const y1 = Math.min(h - 1, Math.round((minimap.y + minimap.height) * sy));
+        for (let y = y0; y <= y1; y += 1) {
+          for (let x = x0; x <= x1; x += 1) if (isLine((y * w + x) * 4)) minimapOverlap += 1;
+        }
+      }
+    } catch { /* minimap info is best-effort */ }
+    return { visible: true, cols, rows, w, h, minimapVisible, minimapOverlap, colThickness: cols.length ? thicknessOf(cols, cols[0]) : 0, rowThickness: rows.length ? thicknessOf(rows, rows[0]) : 0 };
   });
   const view = (state) => {
     const camera = state.camera || {};
@@ -224,6 +245,9 @@ try {
       else if (border.rowThickness > 4) note(`${name}: map-frame border is ${border.rowThickness} device px thick (expected <=4)`);
     }
 
+    if (border.minimapVisible && border.minimapOverlap > 0) {
+      note(`${name}: map-frame line is drawn over the minimap (${border.minimapOverlap} px) — it must run under it`);
+    }
     await shot(`${name}.png`);
   }
   // 2. Corner: both axes at once (left + bottom keeps map content on screen).

@@ -769,6 +769,19 @@ function installMapBorder(host) {
         ctx.fillRect(horizontalLeft, py === overlay.height ? py - thickness : py, horizontalRight - horizontalLeft, thickness);
       }
     }
+    // The frame belongs UNDER the minimap: the minimap is part of the native
+    // frame below this overlay, so punch its rectangle back out (with a 1 px
+    // margin) instead of drawing the hairline across it.
+    const minimap = camera.minimap;
+    if (minimap && minimap.visible && minimap.width > 0 && minimap.height > 0) {
+      const pad = Math.max(1, thickness);
+      ctx.clearRect(
+        Math.round(minimap.x * sx) - pad,
+        Math.round(minimap.y * sy) - pad,
+        Math.round(minimap.width * sx) + pad * 2,
+        Math.round(minimap.height * sy) + pad * 2,
+      );
+    }
   };
   const frame = () => { draw(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);

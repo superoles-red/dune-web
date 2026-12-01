@@ -108,6 +108,7 @@ def build_checks(args):
         ["node", "--test"] + sorted(str(path) for path in (ROOT / "tests" / "input").glob("*.test.mjs")),
         group="unit")
     add("audio", "Host audio", ["node", "--test", "tests/host/audio.test.mjs"], group="unit")
+    add("update", "UPDATE GAME build check", ["node", "--test", "tests/host/update.test.mjs"], group="unit")
     add("wasm-z80", "Z80 emitter", [python, "-m", "unittest", "discover", "-s", "tests/wasm_z80"],
         group="unit", needs=("rom",))
     add("wasm-emitter", "WASM emitter", [python, "-m", "unittest", "discover", "-s", "tests/wasm_emitter"],

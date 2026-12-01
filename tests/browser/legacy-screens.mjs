@@ -89,6 +89,41 @@ try {
   console.log('platform:', JSON.stringify({ view: platform.view, buttons: platform.buttons.map((b) => b.id || b.label).slice(0, 12), errors: platform.errors }));
   await shot('screens-04-platform.png');
   if (platform.view !== 'platform') note('FILES & OFFLINE screen did not open');
+  // UPDATE GAME on the latest build must tell the player and must NOT reload.
+  // Serve the deployed-build probe from the current DOM (same dune-build meta)
+  // so the check selects the "already latest" branch deterministically.
+  let updateCheck = null;
+  if (platform.view === 'platform') {
+    await page.evaluate(() => {
+      window.__SCREEN_SENTINEL__ = 1;
+      const original = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : (input?.url || '');
+        if (url.includes('update-check=')) {
+          return Promise.resolve(new Response(document.documentElement.outerHTML, { status: 200, headers: { 'content-type': 'text/html' } }));
+        }
+        return original(input, init);
+      };
+    });
+    await click('update-game');
+    await page.waitForTimeout(2500);
+    updateCheck = await page.evaluate(() => {
+      const ui = window.__DUNE_UI__;
+      const platform = ui?.platform?.snapshot?.();
+      return {
+        sentinel: window.__SCREEN_SENTINEL__ === 1,
+        url: location.href,
+        // Message text is painted on canvas; the instance field is the source.
+        message: ui?.messageText || '',
+        platformStatus: platform?.status || null,
+        ariaLabel: document.getElementById('message')?.getAttribute('aria-label') || '',
+      };
+    });
+    const text = `${updateCheck.message} ${updateCheck.ariaLabel} ${updateCheck.platformStatus || ''}`;
+    if (!updateCheck.sentinel) note('UPDATE GAME reloaded the page although the deployed build is already the latest');
+    else if (!/LATEST VERSION|ПОСЛЕДНЯЯ ВЕРСИЯ|latest/i.test(text)) note(`UPDATE GAME did not report "latest version": ${JSON.stringify(updateCheck).slice(0, 300)}`);
+    await shot('screens-05-update-latest.png');
+  }
   await back();
   await back();
   const home = await state();
@@ -97,7 +132,7 @@ try {
   if (home.view !== 'home') note('did not return to the home screen');
   if (home.language !== 'ru') note('RU language choice was not kept');
 
-  const report = { ok: problems.length === 0, problems, options, languages, ru, controls, platform, home };
+  const report = { ok: problems.length === 0, problems, options, languages, ru, controls, platform, updateCheck, home };
   fs.writeFileSync(path.join(OUT, 'screens.json'), JSON.stringify(report, null, 2));
   console.log(problems.length === 0 ? 'LEGACY-SCREENS OK' : 'LEGACY-SCREENS FAILED');
 } catch (error) {
