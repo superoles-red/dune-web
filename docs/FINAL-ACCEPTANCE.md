@@ -7,7 +7,7 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `68bf6e2` (build `b567c4a09b4d`, runtime `62ef6a3a…`).
+Последний проверенный деплой: `1539881` (build `a54d0438ca08`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
 возвращает звук и тот же вид карты), `tests/browser/overscan.mjs`
@@ -17,8 +17,10 @@
 не глушат музыку (min gain 1.0), на нативной заставке после options нет наших
 благодарностей, UPDATE GAME сообщает «последняя версия» без перезагрузки) и
 `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` → WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T143035Z-68bf6e2` — **ACCEPTED**
+Приёмка на чистом дереве: run `20261201T144323Z-1539881` — **ACCEPTED**
 (20 проверок + визуал 13/13, baseline bootstrap v3). Дополнительно на живом
+деплое: `browser-screens` — SUPPORT открывает ровно
+`https://boosty.to/classicgamesports` (лог `test-results/live15/live-screens.log`). Дополнительно на живом
 деплое прогнан `tests/browser/onboarding.mjs` (ONBOARD_URL): обязательный экран
 установки с пошаговой инструкцией, About, RU/EN, упрощённая карточка (название и
 «SEGA»), отдельный экран «Где взять файл игры» в стиле тетриса (два запроса с
