@@ -7,8 +7,7 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `473c5fb` (build `da20c0d3e570`, runtime `62ef6a3a…`; CSS теперь
-входит в build id, поэтому CSS-only правки больше не считаются «уже последней версией»).
+Последний проверенный деплой: `c971958` (build `157cc36fb866`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
 возвращает звук и тот же вид карты), `tests/browser/overscan.mjs`
@@ -18,8 +17,11 @@
 не глушат музыку (min gain 1.0), на нативной заставке после options нет наших
 благодарностей, UPDATE GAME сообщает «последняя версия» без перезагрузки) и
 `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` → WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T103231Z-473c5fb` — **ACCEPTED**
-(17 проверок + визуал 13/13, baseline bootstrap v3). Матрица устройств
+Приёмка на чистом дереве: run `20261201T111841Z-c971958` — **ACCEPTED**
+(19 проверок + визуал 13/13, baseline bootstrap v3). Дополнительно на живом
+деплое прогнан `tests/browser/onboarding.mjs` (ONBOARD_URL): экран установки,
+About, RU/EN, экран ROM, загрузка ROM из .zip, перезагрузка с сохранённым ROM —
+ONBOARDING OK; sha иконок 180/192/512 на сайте совпадают с эталонными. Матрица устройств
 (`tests/browser/device-matrix.mjs`) — 9 профилей × 2 ориентации, 0 проблем;
 галерея [docs/screenshots/devices](screenshots/devices/README.md), на живом
 деплое дополнительно прогнаны iPhone 13 и Galaxy S9+ (0 проблем).
