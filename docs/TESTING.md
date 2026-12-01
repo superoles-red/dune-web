@@ -72,6 +72,14 @@ Tab S9) в портретной и альбомной ориентациях и 
     python3 tools/device_gallery.py    # собрать галерею в docs/screenshots/devices
 
 Кадры и таблица устройств: [screenshots/devices](screenshots/devices/README.md).
+
+### Загрузочные экраны и ROM
+
+Первый заход в браузере показывает экран установки, затем — экран поиска ROM.
+ROM можно загрузить как `.gen/.bin/.md` или `.zip` (распакуется на устройстве);
+онбординг проверяется тестом `tests/browser/onboarding.mjs` (включая zip и
+перезагрузку с сохранённым ROM), а разбор архивов — `tests/host/rom-zip.test.mjs`.
+Скриншоты: [screenshots/onboarding](screenshots/onboarding/README.md).
 ### Офлайн и установка
 
 - После первой успешной сборки страницу можно открыть без сети: сервис-воркер отдаёт

@@ -109,6 +109,7 @@ def build_checks(args):
         group="unit")
     add("audio", "Host audio", ["node", "--test", "tests/host/audio.test.mjs"], group="unit")
     add("update", "UPDATE GAME build check", ["node", "--test", "tests/host/update.test.mjs"], group="unit")
+    add("rom-zip", "ZIP archive with the ROM", ["node", "--test", "tests/host/rom-zip.test.mjs"], group="unit")
     add("wasm-z80", "Z80 emitter", [python, "-m", "unittest", "discover", "-s", "tests/wasm_z80"],
         group="unit", needs=("rom",))
     add("wasm-emitter", "WASM emitter", [python, "-m", "unittest", "discover", "-s", "tests/wasm_emitter"],
@@ -148,6 +149,10 @@ def build_checks(args):
         ["node", "tests/browser/overscan.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"OVERSCAN_PORT": "4616"}, artifacts=[("overscan", "test-results/overscan")],
         evidence=("overscan.json", "01-left.png", "02-right.png", "03-top.png", "04-bottom.png"))
+    add("browser-onboarding", "Browser: install offer and ROM screens (.gen/.zip)",
+        ["node", "tests/browser/onboarding.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
+        env={"ONBOARD_PORT": "4619"}, artifacts=[("onboarding", "test-results/onboarding")],
+        evidence=("onboarding.json", "01-install-ru.png", "04-rom-ru.png", "02-about.png"))
 
     quick = {"no-game-data", "py-compile", "workspace", "saves", "input", "audio",
              "wasm-z80", "browser-screens", "browser-start"}

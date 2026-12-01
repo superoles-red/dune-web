@@ -88,6 +88,13 @@ supplies the ROM, and the Sega program is statically recompiled to WebAssembly i
   `EXIT`/`FIX`/`STOP` с сеткой производства из нативных ячеек (`building_ui_tap`), выход — `EXIT`.
 - **PWA/офлайн:** после первой сборки игру можно установить на телефон и запускать без сети;
   оболочка, рантайм, Pyodide и `game.wasm` (OPFS) кэшируются — [docs/PWA.md](docs/PWA.md).
+- **Загрузочные экраны в стиле Dune:** первый заход в браузере предлагает установить игру
+  (иконка приложения как в эталоне, инструкции отдельно для iPhone/Android/Samsung/desktop, кнопка
+  установки при поддержке браузера),
+  затем экран «Найдите ROM» с обложкой, загрузкой `.gen`/`.zip`, двумя поисковыми запросами и кнопкой
+  «О проекте». Онбординг двуязычный (RU/EN), ZIP распаковывается на устройстве. Скриншоты:
+  [docs/screenshots/onboarding](docs/screenshots/onboarding/README.md). Проверки:
+  `tests/browser/onboarding.mjs`, `tests/host/rom-zip.test.mjs`.
 - **Проверено на телефонах и планшетах:** автоматическая матрица `tests/browser/device-matrix.mjs`
   прогоняет игру на iPhone SE/13/15 Pro Max, Pixel 7, Galaxy S24/S9+, iPad mini/Pro 11 и Galaxy Tab S9
   в портретной и альбомной ориентациях и проверяет вёрстку (нет переполнения, кнопки в экране, карта

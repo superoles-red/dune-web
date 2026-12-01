@@ -18,6 +18,8 @@
 // live in the player's browser only.
 
 import { DuneHost } from './host/host.mjs';
+import { installationKind, isInstalledWindow } from './browser-features.mjs';
+import { extractRomFromZip } from './rom-zip.mjs';
 
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
@@ -39,6 +41,7 @@ const PHASE_LABELS = {
 
 const state = {
   phase: 'idle',
+  view: 'progress',
   romBytes: null,
   romSha: null,
   gameBytes: null,
@@ -53,43 +56,197 @@ const state = {
 
 /* ------------------------------------------------------------------ UI ---- */
 
+const BOOT_LANGUAGE_KEY = 'dune-sega-language-v1';
+const BOOT_COPY = {
+  ru: {
+    kicker: 'DUNE · THE BATTLE FOR ARRAKIS',
+    checkingRom: 'Проверяем сохранённый ROM на устройстве…',
+    installTitle: 'Установить Dune?',
+    installLead: 'Добавьте игру на главный экран — она будет запускаться с иконки и работать без интернета. ROM и сохранения остаются на устройстве.',
+    installButton: 'УСТАНОВИТЬ ИГРУ',
+    playBrowser: 'ИГРАТЬ В БРАУЗЕРЕ',
+    aboutButton: 'О ПРОЕКТЕ',
+    installAccepted: 'Установка запрошена — подтвердите её в браузере.',
+    installedHint: 'Игра уже установлена. Откройте Dune с иконки на главном экране.',
+    romTitle: 'Найдите ROM Dune',
+    romLead: 'Игра собирается из вашего ROM Sega Genesis прямо в браузере. Файл никуда не отправляется.',
+    chooseRom: 'ЗАГРУЗИТЬ ROM (.GEN / .ZIP)',
+    playSaved: 'ИГРАТЬ С СОХРАНЁННЫМ ROM',
+    changeRom: 'СМЕНИТЬ ROM',
+    installGame: 'УСТАНОВИТЬ ИГРУ',
+    searchLabel: 'Где найти ROM: поищите в интернете один из запросов',
+    romNote: 'Подойдёт файл .gen/.bin/.md или .zip архив — архив распакуем сами. Нужен дамп USA-версии Dune: The Battle for Arrakis для Sega Genesis.',
+    copyQuery: 'КОПИРОВАТЬ',
+    copiedQuery: 'СКОПИРОВАНО',
+    aboutTitle: 'О проекте',
+    aboutBody: [
+      'Dune — The Battle for Arrakis (Sega Genesis, 1994, Westwood Studios / Virgin Interactive).',
+      'Это фанатский браузерный порт: игра не поставляется с ROM и не скачивает его. Вы загружаете собственный дамп USA-версии, а движок ReArrakis (MIT) перекомпилирует его прямо на устройстве.',
+      'Порт и интерфейс: superoles-red (MIT), на основе веб-версии andvolodko/dune2-sega-web; FM-синтез — YMFM (Aaron Giles); сборка в браузере — Pyodide и Emscripten/LLVM.',
+      'Проект не связан с EA, Westwood Studios и Sega. Права на оригинальную игру принадлежат правообладателям.',
+    ],
+    aboutRepo: 'ОТКРЫТЬ GITHUB',
+    close: 'ЗАКРЫТЬ',
+    progressTitle: 'Запускаем оригинальную игру',
+    firstRun: 'Не закрывайте вкладку: игра собирается на устройстве, это может занять несколько минут.',
+    diagnostics: 'ДИАГНОСТИКА / ОТЧЁТ',
+    retry: 'ПОВТОРИТЬ',
+    backRom: 'ВЫБРАТЬ ДРУГОЙ ROM',
+    failed: 'Не удалось запустить игру',
+    wrongSize: 'в файле {size} байт, а нужен дамп 1 048 576 байт',
+    unpacking: 'Распаковываем ZIP-архив…',
+    zipFailed: 'Не удалось распаковать архив',
+    checkingSaved: 'Проверяем сохранённый ROM на устройстве…',
+    language: 'Язык',
+  },
+  en: {
+    kicker: 'DUNE · THE BATTLE FOR ARRAKIS',
+    checkingRom: 'Checking the saved ROM on this device…',
+    installTitle: 'Install Dune?',
+    installLead: 'Add the game to your home screen: it starts from the icon and works offline. The ROM and saves stay on your device.',
+    installButton: 'INSTALL GAME',
+    playBrowser: 'PLAY IN BROWSER',
+    aboutButton: 'ABOUT THE PROJECT',
+    installAccepted: 'Install requested — confirm it in the browser.',
+    installedHint: 'The game is already installed. Open Dune from its home-screen icon.',
+    romTitle: 'Find the Dune ROM',
+    romLead: 'The game is assembled from your Sega Genesis ROM inside the browser. The file is never uploaded.',
+    chooseRom: 'LOAD ROM (.GEN / .ZIP)',
+    playSaved: 'PLAY WITH THE SAVED ROM',
+    changeRom: 'CHANGE ROM',
+    installGame: 'INSTALL GAME',
+    searchLabel: 'Where to find the ROM: search the web for one of these queries',
+    romNote: 'A .gen/.bin/.md file or a .zip archive works — the archive is unpacked on the device. Use a USA dump of Dune: The Battle for Arrakis (Sega Genesis).',
+    copyQuery: 'COPY',
+    copiedQuery: 'COPIED',
+    aboutTitle: 'About the project',
+    aboutBody: [
+      'Dune — The Battle for Arrakis (Sega Genesis, 1994, Westwood Studios / Virgin Interactive).',
+      'This is a fan-made browser port: it does not ship the ROM and never downloads it. You load your own USA dump and the ReArrakis engine (MIT) recompiles it on the device.',
+      'Port and interface: superoles-red (MIT), based on the andvolodko/dune2-sega-web web version; FM synthesis by YMFM (Aaron Giles); in-browser build by Pyodide and Emscripten/LLVM.',
+      'Not affiliated with EA, Westwood Studios or Sega. The original game rights belong to their owners.',
+    ],
+    aboutRepo: 'OPEN GITHUB',
+    close: 'CLOSE',
+    progressTitle: 'Starting the original game',
+    firstRun: 'Keep this tab open: the game is being built on this device, it can take a few minutes.',
+    diagnostics: 'DIAGNOSTICS / REPORT',
+    retry: 'TRY AGAIN',
+    backRom: 'CHOOSE ANOTHER ROM',
+    failed: 'The game could not start',
+    wrongSize: 'the file is {size} bytes, but the dump must be 1,048,576 bytes',
+    unpacking: 'Unpacking the ZIP archive…',
+    zipFailed: 'Could not unpack the archive',
+    checkingSaved: 'Checking the saved ROM on this device…',
+    language: 'Language',
+  },
+};
+const BOOT_INSTALL_HINTS = {
+  ru: {
+    apple: 'В Safari нажмите «Поделиться» → «На экран Домой», включите «Открыть как веб-приложение» (если есть) и нажмите «Добавить».',
+    'android-chrome': 'В Chrome откройте меню ⋮ → «Установить приложение» или «Добавить на главный экран» → «Установить».',
+    samsung: 'В Samsung Internet нажмите значок установки или меню → «Добавить на главный экран».',
+    android: 'В меню браузера выберите «Установить приложение» или «Добавить на главный экран».',
+    'mac-safari': 'В Safari выберите «Файл» → «Добавить в Dock».',
+    desktop: 'Выберите установку в адресной строке или меню браузера. Играть можно и просто в браузере.',
+  },
+  en: {
+    apple: 'In Safari tap Share → Add to Home Screen, enable Open as Web App if shown, then tap Add.',
+    'android-chrome': 'In Chrome open the ⋮ menu → Install app (or Add to Home screen → Install).',
+    samsung: 'In Samsung Internet tap the install icon or menu → Add page to → Home screen.',
+    android: 'In the browser menu choose Install app or Add to Home screen.',
+    'mac-safari': 'In Safari choose File → Add to Dock.',
+    desktop: 'Use the install option in the address bar or browser menu. You can also simply play in the browser.',
+  },
+};
+const BOOT_QUERIES = ['Dune - The Battle for Arrakis (USA).gen', 'dune The Battle for Arrakis rom'];
+const BOOT_REPO_URL = 'https://github.com/superoles-red/dune-web';
+
+function bootLanguage() {
+  try {
+    const saved = localStorage.getItem(BOOT_LANGUAGE_KEY);
+    if (saved === 'ru' || saved === 'en') return saved;
+  } catch { /* private mode */ }
+  return /^ru(?:-|$)/i.test(navigator.language || '') ? 'ru' : 'en';
+}
+function bootText(key, vars = {}) {
+  const language = bootLanguage();
+  const value = (BOOT_COPY[language] || BOOT_COPY.en)[key] ?? BOOT_COPY.en[key] ?? key;
+  if (Array.isArray(value)) return value;
+  return String(value).replace(/\{(\w+)\}/g, (match, name) => (vars[name] ?? match));
+}
+
+/* ------------------------------------------------------------------ UI ---- */
+
 const ui = {};
 
 function mountBootScreen() {
   const style = document.createElement('style');
   style.textContent = `
-    #byop-launch{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;
-      justify-content:center;gap:14px;background:#000;color:#fff;font:14px/1.45 monospace;letter-spacing:1px;
-      padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));text-align:center}
-    #byop-launch[hidden]{display:none}
-    #byop-launch .byop-logo{width:min(320px,75vw);height:auto;image-rendering:pixelated}
-    #byop-launch h1{margin:0;font:bold 18px monospace;letter-spacing:3px}
-    #byop-launch p{margin:0;max-width:440px;color:#c8c8d8}
-    #byop-launch .byop-small{font-size:11px;color:#808090;letter-spacing:0}
-    #byop-pick{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:220px;
-      padding:10px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:bold 15px monospace;cursor:pointer}
-    #byop-pick:active{border-style:inset}
-    #byop-start-saved,#byop-change{padding:10px 22px;background:#9393b6;border:2px outset #ddd;color:#000;font:bold 15px monospace;cursor:pointer}
-    #byop-change{background:#191b1d;color:#e2e2de;border:1px solid #8b8b84}
-    #byop-start-saved[hidden],#byop-change[hidden]{display:none}
-    #byop-start-saved:active,#byop-change:active{border-style:inset}
-    #byop-install{padding:8px 18px;background:#191b1d;color:#e2e2de;border:1px solid #8b8b84;font:13px monospace;cursor:pointer}
-    #byop-install:active{border-style:inset}
-    #byop-progress{width:min(280px,70vw);height:10px;background:#242442;border:1px solid #9393b6;overflow:hidden}
-    #byop-progress[hidden]{display:none}
-    #byop-fill{display:block;height:100%;width:0;background:#00b600;transition:width .2s linear}
-    #byop-launch .byop-indeterminate #byop-fill{width:32%;animation:byop-progress 1.3s ease-in-out infinite alternate}
+    #byop-launch{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;
+      background:#02030a;color:#f0eadc;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4px}
+    #byop-launch[hidden]{display:none!important}
+    #byop-launch [hidden]{display:none!important}
+    #byop-launch .byop-space{position:absolute;inset:0;background:#02030a url('./ui-assets/screen-assets/art/title-background.png') center/cover no-repeat;
+      image-rendering:pixelated;opacity:.6}
+    #byop-launch .byop-veil{position:absolute;inset:0;background:
+      radial-gradient(ellipse at 50% 18%, #0000 0%, #000 74%), linear-gradient(180deg, #0000 0%, #000 92%)}
+    #byop-frame{position:relative;z-index:1;width:min(540px,100%,calc(100vw - 20px));max-height:calc(100dvh - 12px);overflow:auto;
+      display:flex;flex-direction:column;background:#0b0a14f2;border:2px solid #8f8fae;
+      box-shadow:0 0 0 2px #241f38, 0 20px 60px #000d;scrollbar-width:thin;overscroll-behavior:contain}
+    #byop-frame .byop-cover{display:block;width:100%;height:auto;max-height:34vh;object-fit:contain;image-rendering:pixelated;
+      background:#000;border-bottom:2px solid #5d5a86}
+    #byop-frame .byop-inner{display:flex;flex-direction:column;gap:11px;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+    .byop-toprow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .byop-kicker{font:bold 11px/1.3 ui-monospace,monospace;letter-spacing:1.6px;color:#c9a75a}
+    .byop-screen{display:flex;flex-direction:column;gap:10px}
+    .byop-approw{display:flex;align-items:center;gap:12px}
+    .byop-appicon{width:64px;height:64px;min-width:64px;image-rendering:pixelated;border:2px solid #8f8fae;
+      border-radius:14px;background:#000;box-shadow:0 4px 14px #000a}
+    #byop-frame h2{margin:0;font:bold 19px/1.25 ui-monospace,monospace;letter-spacing:1.2px;color:#f3dfa4}
+    .byop-copy{margin:0;color:#cfc9dd;font:13.5px/1.5 ui-monospace,monospace}
+    .byop-small{font-size:11.5px;line-height:1.45;color:#9b95b5}
+    .byop-hintline{font-size:12px;line-height:1.45;color:#b9d7ff;border-left:2px solid #4c6ea8;padding-left:9px}
+    .byop-label{margin:2px 0 0;font:bold 11.5px/1.4 ui-monospace,monospace;letter-spacing:1px;color:#a9a3c7}
+    .byop-actions{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+    .byop-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:10px 14px;
+      border:2px outset #dedeea;background:linear-gradient(#c3c3d8,#9393b6);color:#0b0a14;
+      font:bold 14px/1.2 ui-monospace,monospace;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;
+      text-align:center;text-decoration:none;user-select:none;touch-action:manipulation}
+    .byop-btn:active{border-style:inset}
+    .byop-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+    .byop-secondary{background:linear-gradient(#1d1b2c,#12111d);color:#d9d3ea;border:1px solid #6a6890;box-shadow:inset 0 0 0 1px #0a0912}
+    .byop-file{position:relative}
+    .byop-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+    .byop-mini{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 10px;background:#12111d;color:#cfc9dd;
+      border:1px solid #55527a;font:bold 11px/1.2 ui-monospace,monospace;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;text-decoration:none}
+    .byop-mini:active{border-style:inset}
+    .byop-queries{display:flex;flex-direction:column;gap:7px}
+    .byop-query{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:#05050d;border:1px solid #3c3a5c;padding:8px 9px}
+    .byop-query code{flex:1 1 100%;font:12px/1.4 ui-monospace,monospace;color:#c8e6ff;overflow-wrap:anywhere}
+    .byop-query .byop-mini{min-height:30px;padding:4px 8px}
+    .byop-provider{color:#8f8fae;font-size:10px;letter-spacing:.6px;text-transform:uppercase}
+    .byop-progress{width:100%;height:12px;background:#1a1830;border:1px solid #9393b6;overflow:hidden;margin:2px 0}
+    .byop-progress span{display:block;height:100%;width:0;background:linear-gradient(#63e06b,#1f9f3f);transition:width .2s linear}
+    .byop-indeterminate span{width:32%;animation:byop-progress 1.3s ease-in-out infinite alternate}
     @keyframes byop-progress{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
-    #byop-retry{margin:0;padding:12px 24px;background:#9393b6;border:2px outset #ddd;color:#000;font:14px monospace;min-height:48px}
-    #byop-retry[hidden]{display:none}
+    #byop-text{margin:0;color:#e2dcf2;font-size:13px;line-height:1.5;min-height:1.5em}
     #byop-text.error{color:#ff9a9a}
     #byop-phase{color:#9adf9a}
-    #byop-diag{margin-top:4px;padding:7px 14px;background:#191b1d;color:#c8c8d8;border:1px solid #8b8b84;font:12px monospace}
-    /* Minimal boot surface: only the art and the progress bar are visible.
-       Explanations/statuses stay in the DOM for errors and ?diag=1. */
-    #byop-launch #byop-text,#byop-launch #byop-hint,#byop-launch #byop-firstrun,#byop-launch #byop-phase,#byop-launch #byop-install{display:none!important}
-    #byop-launch #byop-text.error{display:block!important;margin-top:8px}
-    #byop-launch #byop-retry{margin-top:8px}
+    .byop-linkrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+    #byop-about{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;background:#000c;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+    #byop-about .byop-about-card{width:min(540px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:#0b0a14f7;border:2px solid #8f8fae;
+      padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 0 2px #241f38,0 20px 50px #000d}
+    #byop-about h2{margin:0;font:bold 18px/1.25 ui-monospace,monospace;color:#f3dfa4;letter-spacing:1.2px}
+    #byop-about p{margin:0;color:#cfc9dd;font:12.5px/1.5 ui-monospace,monospace}
+    #byop-about .byop-about-links{display:flex;gap:8px;flex-wrap:wrap}
+    #byop-launch #byop-diag{display:none}
+    #byop-launch #byop-diag[data-available="true"]{display:inline-flex}
+    @media (orientation:landscape) and (min-width:700px){
+      #byop-frame{width:min(960px,calc(100vw - 24px));flex-direction:row;max-height:calc(100dvh - 12px)}
+      #byop-frame .byop-cover{width:47%;height:100%;max-height:none;object-fit:contain;border-bottom:0;border-right:2px solid #5d5a86;background:#02030a}
+      #byop-frame .byop-inner{flex:1 1 auto;overflow:auto;justify-content:center}
+    }
     #byop-report{position:fixed;inset:0;z-index:10002;background:#000f;color:#fff;display:flex;flex-direction:column;gap:10px;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));font:11px/1.4 monospace}
     #byop-report[hidden]{display:none}
     #byop-report textarea{flex:1;width:100%;min-height:0;background:#0b0b10;color:#e8e8f0;border:1px solid #9393b6;padding:10px;font:11px/1.35 monospace;white-space:pre;user-select:text;-webkit-user-select:text}
@@ -97,35 +254,87 @@ function mountBootScreen() {
     #byop-report button{padding:12px 20px;background:#9393b6;color:#000;border:2px outset #ddd;font:bold 14px monospace}
     #launch{display:none!important}`;
   document.head.append(style);
-  // The legacy launch overlay sits above the canvas with its own "LOADING DUNE /
-  // PREPARING GRAPHICS" text; during the slow iPhone build it looks like the
-  // game hung. The BYOP panel owns boot progress until the shell is ready.
   const legacyLaunch = document.getElementById('launch');
   if (legacyLaunch) legacyLaunch.hidden = true;
-  // Keep exactly one clean loading surface: no native frame flashes underneath.
   const bootCanvas = document.getElementById('canvas');
   if (bootCanvas) bootCanvas.style.visibility = 'hidden';
 
   const panel = document.createElement('div');
   panel.id = 'byop-launch';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Dune BYOP — выбор ROM');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-label', 'Dune — The Battle for Arrakis');
+  panel.dataset.screen = 'progress';
   panel.innerHTML = `
-    <img class="byop-logo" src="./ui-assets/screen-assets/art/title-logo.png" width="192" height="56"
-         alt="Dune — The Battle for Arrakis">
-    <h1>DUNE · THE BATTLE FOR ARRAKIS</h1>
-    <p id="byop-text">Выберите ROM Sega Genesis (USA) — игра соберётся из него в этом браузере.</p>
-    <label id="byop-pick">ВЫБРАТЬ ROM<input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,application/octet-stream" hidden></label>
-    <button id="byop-start-saved" type="button" hidden>ИГРАТЬ С СОХРАНЁННЫМ ROM</button>
-    <button id="byop-change" type="button" hidden>СМЕНИТЬ ROM</button>
-    <button id="byop-install" type="button" hidden>УСТАНОВИТЬ ИГРУ</button>
-    <div id="byop-progress" class="byop-indeterminate" hidden role="progressbar"><span id="byop-fill"></span></div>
-    <p id="byop-phase" class="byop-small"></p>
-    <p id="byop-firstrun" class="byop-small" hidden>Первый запуск: игра собирается на устройстве, это может занять несколько минут. Не закрывайте вкладку.</p>
-    <p id="byop-hint" class="byop-small">ROM не отправляется на сервер: сборка идёт на устройстве.</p>
-    <button id="byop-diag" type="button">ДИАГНОСТИКА / ОТЧЁТ</button>
-    <button id="byop-retry" type="button" hidden>ПОВТОРИТЬ</button>`;
+    <div class="byop-space" aria-hidden="true"></div>
+    <div class="byop-veil" aria-hidden="true"></div>
+    <div id="byop-frame" class="byop-frame">
+      <img class="byop-cover byop-logo" src="./ui-assets/screen-assets/art/title-complete-without-choices.png"
+           width="320" height="224" alt="">
+      <div class="byop-inner">
+        <div class="byop-toprow">
+          <span class="byop-kicker" data-copy="kicker"></span>
+          <button id="byop-lang" class="byop-mini" type="button"></button>
+        </div>
+        <section id="byop-screen-install" class="byop-screen">
+          <div class="byop-approw">
+            <img id="byop-appicon" class="byop-appicon" src="./icons/dune-192.png" width="64" height="64" alt="">
+            <h2 data-copy="installTitle"></h2>
+          </div>
+          <p class="byop-copy" data-copy="installLead"></p>
+          <p class="byop-copy byop-hintline" id="byop-install-hint"></p>
+          <div class="byop-actions">
+            <button id="byop-install" class="byop-btn" type="button" hidden data-copy="installButton"></button>
+            <button id="byop-install-play" class="byop-btn" type="button" data-copy="playBrowser"></button>
+            <button id="byop-install-about" class="byop-btn byop-secondary" type="button" data-copy="aboutButton"></button>
+          </div>
+        </section>
+        <section id="byop-screen-rom" class="byop-screen" hidden>
+          <h2 data-copy="romTitle"></h2>
+          <p class="byop-copy" data-copy="romLead"></p>
+          <div class="byop-actions">
+            <label id="byop-pick" class="byop-btn byop-file"><span data-copy="chooseRom"></span>
+              <input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden></label>
+            <button id="byop-start-saved" class="byop-btn" type="button" hidden data-copy="playSaved"></button>
+            <button id="byop-change" class="byop-btn byop-secondary" type="button" hidden data-copy="changeRom"></button>
+            <button id="byop-rom-install" class="byop-btn byop-secondary" type="button" hidden data-copy="installGame"></button>
+            <button id="byop-rom-about" class="byop-btn byop-secondary" type="button" data-copy="aboutButton"></button>
+          </div>
+          <p class="byop-label" data-copy="searchLabel"></p>
+          <div id="byop-queries" class="byop-queries"></div>
+          <p class="byop-copy byop-small" data-copy="romNote"></p>
+        </section>
+        <section id="byop-screen-progress" class="byop-screen" hidden>
+          <h2 data-copy="progressTitle"></h2>
+          <div id="byop-progress" class="byop-progress byop-indeterminate" role="progressbar"><span id="byop-fill"></span></div>
+          <p id="byop-text"></p>
+          <p id="byop-hint" class="byop-copy byop-small"></p>
+          <p id="byop-phase" class="byop-copy byop-small" hidden></p>
+          <p id="byop-firstrun" class="byop-copy byop-small" hidden data-copy="firstRun"></p>
+          <div class="byop-linkrow">
+            <button id="byop-retry" class="byop-btn byop-secondary" type="button" hidden data-copy="retry"></button>
+            <button id="byop-back-rom" class="byop-mini" type="button" hidden data-copy="backRom"></button>
+            <button id="byop-diag" class="byop-mini" type="button" hidden data-copy="diagnostics"></button>
+          </div>
+        </section>
+      </div>
+    </div>`;
   document.body.append(panel);
+
+  const about = document.createElement('section');
+  about.id = 'byop-about';
+  about.hidden = true;
+  about.setAttribute('role', 'dialog');
+  about.setAttribute('aria-modal', 'true');
+  about.innerHTML = `<div class="byop-about-card">
+      <h2 data-copy="aboutTitle"></h2>
+      <div id="byop-about-body"></div>
+      <div class="byop-about-links">
+        <a id="byop-about-repo" class="byop-btn" href="${BOOT_REPO_URL}" target="_blank" rel="noopener" data-copy="aboutRepo"></a>
+        <button id="byop-about-close" class="byop-btn byop-secondary" type="button" data-copy="close"></button>
+      </div>
+    </div>`;
+  document.body.append(about);
 
   ui.panel = panel;
   ui.text = panel.querySelector('#byop-text');
@@ -136,53 +345,180 @@ function mountBootScreen() {
   ui.hint = panel.querySelector('#byop-hint');
   ui.retry = panel.querySelector('#byop-retry');
   ui.phase = panel.querySelector('#byop-phase');
-  if (ui.phase) ui.phase.hidden = true; // one status line only, no duplicate caption
   ui.firstRun = panel.querySelector('#byop-firstrun');
   ui.diag = panel.querySelector('#byop-diag');
   ui.startSaved = panel.querySelector('#byop-start-saved');
   ui.change = panel.querySelector('#byop-change');
   ui.install = panel.querySelector('#byop-install');
-  // Do not show the ROM picker while the saved-ROM lookup is in flight; the
-  // panel starts in a neutral loading state and only reveals the picker when
-  // there is no remembered ROM (otherwise a second window flashed briefly).
-  ui.pick.hidden = true;
-  ui.startSaved.hidden = true;
-  ui.change.hidden = true;
-  ui.progress.hidden = false;
+  ui.installPlay = panel.querySelector('#byop-install-play');
+  ui.installAbout = panel.querySelector('#byop-install-about');
+  ui.romInstall = panel.querySelector('#byop-rom-install');
+  ui.romAbout = panel.querySelector('#byop-rom-about');
+  ui.installHint = panel.querySelector('#byop-install-hint');
+  ui.lang = panel.querySelector('#byop-lang');
+  ui.queries = panel.querySelector('#byop-queries');
+  ui.backRom = panel.querySelector('#byop-back-rom');
+  ui.about = about;
+  ui.aboutBody = about.querySelector('#byop-about-body');
+  ui.aboutClose = about.querySelector('#byop-about-close');
+  ui.screens = {
+    install: panel.querySelector('#byop-screen-install'),
+    rom: panel.querySelector('#byop-screen-rom'),
+    progress: panel.querySelector('#byop-screen-progress'),
+  };
+  ui.phase.hidden = true;
   ui.progress.classList.add('byop-indeterminate');
-  ui.text.textContent = 'Проверяем сохранённый ROM на устройстве…';
+
+  let language = bootLanguage();
+  let installed = isInstalledWindow({ win: window, doc: document, nav: navigator });
+  let installPrompt = null;
+  let installRequested = false;
+
+  const screenLabel = (name) => (name === 'install' ? bootText('installTitle') : name === 'rom' ? bootText('romTitle') : bootText('progressTitle'));
+  function showScreen(name) {
+    state.view = name;
+    panel.hidden = false;
+    for (const [key, element] of Object.entries(ui.screens)) element.hidden = key !== name;
+    panel.dataset.screen = name;
+    panel.setAttribute('aria-label', screenLabel(name));
+    if (name !== 'progress') {
+      ui.progress.hidden = false;
+      ui.progress.classList.add('byop-indeterminate');
+    }
+  }
+  ui.showScreen = showScreen;
+
+  function updateInstallState() {
+    const canInstall = !!installPrompt && !installed && !installRequested;
+    ui.install.hidden = !canInstall;
+    ui.romInstall.hidden = !canInstall;
+    const kind = installationKind(navigator);
+    ui.installHint.textContent = installed || installRequested
+      ? bootText(installRequested ? 'installAccepted' : 'installedHint')
+      : (BOOT_INSTALL_HINTS[language] || BOOT_INSTALL_HINTS.en)[kind] || (BOOT_INSTALL_HINTS[language] || BOOT_INSTALL_HINTS.en).desktop;
+  }
+
+  function renderQueries() {
+    ui.queries.replaceChildren();
+    for (const query of BOOT_QUERIES) {
+      const row = document.createElement('div');
+      row.className = 'byop-query';
+      const code = document.createElement('code');
+      code.textContent = query;
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'byop-mini';
+      copy.textContent = bootText('copyQuery');
+      copy.addEventListener('click', async () => {
+        let copied = false;
+        try { await navigator.clipboard.writeText(query); copied = true; } catch { /* fall back */ }
+        if (!copied) {
+          try {
+            const area = document.createElement('textarea');
+            area.value = query;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.append(area);
+            area.select();
+            copied = document.execCommand('copy');
+            area.remove();
+          } catch { copied = false; }
+        }
+        copy.textContent = bootText(copied ? 'copiedQuery' : 'copyQuery');
+        setTimeout(() => { copy.textContent = bootText('copyQuery'); }, 1500);
+      });
+      const google = document.createElement('a');
+      google.className = 'byop-mini';
+      google.href = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+      google.target = '_blank';
+      google.rel = 'noopener';
+      google.textContent = 'Google';
+      const duck = document.createElement('a');
+      duck.className = 'byop-mini';
+      duck.href = 'https://duckduckgo.com/?q=' + encodeURIComponent(query);
+      duck.target = '_blank';
+      duck.rel = 'noopener';
+      duck.textContent = 'DuckDuckGo';
+      row.append(code, copy, google, duck);
+      ui.queries.append(row);
+    }
+  }
+
+  function renderAbout() {
+    ui.aboutBody.replaceChildren();
+    for (const paragraph of bootText('aboutBody')) {
+      const p = document.createElement('p');
+      p.textContent = paragraph;
+      ui.aboutBody.append(p);
+    }
+  }
+
+  function renderRomState() {
+    const hasSaved = !!state.savedRom;
+    ui.startSaved.hidden = !hasSaved;
+    ui.change.hidden = !hasSaved;
+  }
+
+  function renderCopy() {
+    document.documentElement.lang = language;
+    ui.lang.textContent = language === 'ru' ? 'EN' : 'RU';
+    ui.lang.setAttribute('aria-label', language === 'ru' ? 'Switch to English' : 'Переключить на русский');
+    for (const element of panel.querySelectorAll('[data-copy]')) {
+      const key = element.dataset.copy;
+      const value = bootText(key);
+      if (typeof value === 'string') element.textContent = value;
+    }
+    updateInstallState();
+    renderQueries();
+    renderAbout();
+    renderRomState();
+    renderReportLabels();
+  }
+
+  function setLanguage(next) {
+    language = next === 'ru' ? 'ru' : 'en';
+    try { localStorage.setItem(BOOT_LANGUAGE_KEY, language); } catch { /* private mode */ }
+    renderCopy();
+  }
+
+  function showEntryScreen({ forceRom = false } = {}) {
+    renderRomState();
+    showScreen(!forceRom && !installed ? 'install' : 'rom');
+  }
+  ui.showEntryScreen = showEntryScreen;
+  ui.renderRomState = renderRomState;
+
+  function openAbout() {
+    renderAbout();
+    ui.about.hidden = false;
+    ui.aboutClose.focus?.({ preventScroll: true });
+  }
+  function closeAbout() { ui.about.hidden = true; }
+  ui.openAbout = openAbout;
+  ui.closeAbout = closeAbout;
 
   ui.input.addEventListener('change', () => {
     const file = ui.input.files?.[0];
-    if (file) chooseRom(file);
+    if (file) handleRomFile(file);
   });
   ui.change.addEventListener('click', () => {
-    ui.pick.hidden = false;
-    ui.startSaved.hidden = true;
-    ui.change.hidden = true;
     ui.input.value = '';
     ui.input.click();
   });
   ui.startSaved.addEventListener('click', () => startSavedRom());
-
-  // PWA install: the old version had an install gate; BYOP keeps the game
-  // playable immediately and only offers installation when the browser allows it.
-  let installPrompt = null;
-  window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-    installPrompt = event;
-    if (ui.install) ui.install.hidden = false;
-  });
-  window.addEventListener('appinstalled', () => {
-    installPrompt = null;
-    if (ui.install) ui.install.hidden = true;
-  });
-  ui.install.addEventListener('click', async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    try { await installPrompt.userChoice; } catch { /* dismissed */ }
-    installPrompt = null;
-    ui.install.hidden = true;
+  ui.installPlay.addEventListener('click', () => showScreen('rom'));
+  ui.installAbout.addEventListener('click', openAbout);
+  ui.romAbout.addEventListener('click', openAbout);
+  ui.aboutClose.addEventListener('click', closeAbout);
+  ui.lang.addEventListener('click', () => setLanguage(language === 'ru' ? 'en' : 'ru'));
+  ui.backRom.addEventListener('click', () => {
+    state.error = null;
+    if (ui.text) { ui.text.classList.remove('error'); ui.text.textContent = ''; }
+    if (ui.hint) { ui.hint.hidden = true; ui.hint.textContent = ''; }
+    ui.retry.hidden = true;
+    ui.backRom.hidden = true;
+    renderRomState();
+    showScreen('rom');
   });
   ui.retry.addEventListener('click', () => {
     state.error = null;
@@ -190,10 +526,44 @@ function mountBootScreen() {
     ui.input.value = '';
     ui.input.click();
   });
+  for (const button of [ui.install, ui.romInstall]) {
+    button.addEventListener('click', async () => {
+      if (!installPrompt) { updateInstallState(); return; }
+      const prompt = installPrompt;
+      installPrompt = null;
+      try {
+        prompt.prompt();
+        const choice = await prompt.userChoice;
+        installRequested = choice?.outcome === 'accepted';
+        if (installRequested) installed = true;
+      } catch { installRequested = false; }
+      updateInstallState();
+    });
+  }
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    updateInstallState();
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    installed = true;
+    installRequested = false;
+    updateInstallState();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !ui.about.hidden) { event.preventDefault(); closeAbout(); }
+  });
+  // Drag & drop a ROM (or a zip with the ROM) anywhere on the ROM screen.
+  const drop = ui.screens.rom;
+  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (event) => { event.preventDefault(); ui.pick.classList.add('byop-drop'); });
+  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, (event) => { event.preventDefault(); ui.pick.classList.remove('byop-drop'); });
+  drop.addEventListener('drop', (event) => {
+    const file = event.dataTransfer?.files?.[0];
+    if (file) handleRomFile(file);
+  });
 
-  // Always-reachable diagnostic report: a phone user cannot open devtools or
-  // copy logs. This overlay shows selectable text and a copy button with an
-  // execCommand/select fallback for iOS.
+  // Diagnostic report (phone players cannot open devtools).
   const report = document.createElement('div');
   report.id = 'byop-report';
   report.hidden = true;
@@ -203,10 +573,17 @@ function mountBootScreen() {
     '<button type="button" id="byop-close-report">ЗАКРЫТЬ</button></div>';
   document.body.append(report);
   const reportText = report.querySelector('#byop-report-text');
-  const help = { hidden: true };
   const copyStatus = document.createElement('p');
   copyStatus.className = 'byop-small';
   report.append(copyStatus);
+  function renderReportLabels() {
+    const labels = language === 'ru'
+      ? { menu: 'ПОКАЗАТЬ МЕНЮ', copy: 'СКОПИРОВАТЬ ОТЧЁТ', close: 'ЗАКРЫТЬ' }
+      : { menu: 'SHOW MENU', copy: 'COPY REPORT', close: 'CLOSE' };
+    report.querySelector('#byop-force-menu').textContent = labels.menu;
+    report.querySelector('#byop-copy-report').textContent = labels.copy;
+    report.querySelector('#byop-close-report').textContent = labels.close;
+  }
   function reportPayload() {
     const rich = typeof window.__DUNE_ERROR_REPORT__ === 'function' ? window.__DUNE_ERROR_REPORT__() : null;
     if (rich) return rich;
@@ -225,25 +602,18 @@ function mountBootScreen() {
     reportText.value = reportPayload();
     copyStatus.textContent = '';
     report.hidden = false;
-    help.hidden = true;
-  }
-  if (new URLSearchParams(location.search).has('diag')) {
-    ui.diag.hidden = false;
-    ui.diag.addEventListener('click', openReport);
-  } else {
-    ui.diag.hidden = true;
   }
   window.__BYOP_OPEN_REPORT__ = openReport;
-  report.querySelector('#byop-close-report').addEventListener('click', () => { report.hidden = true; help.hidden = false; });
+  report.querySelector('#byop-close-report').addEventListener('click', () => { report.hidden = true; });
   report.querySelector('#byop-force-menu').addEventListener('click', () => {
-    const ui = window.__DUNE_UI__;
+    const uiInstance = window.__DUNE_UI__;
     try {
-      if (ui && ui.element) ui.element.hidden = false;
-      ui?.showHome?.();
-      if (ui && ui.element) { ui.element.hidden = false; ui.render?.(performance.now()); }
+      if (uiInstance && uiInstance.element) uiInstance.element.hidden = false;
+      uiInstance?.showHome?.();
+      if (uiInstance && uiInstance.element) { uiInstance.element.hidden = false; uiInstance.render?.(performance.now()); }
       window.__BYOP_FORCE_MENU__ = true;
     } catch (error) { copyStatus.textContent = 'Не удалось показать меню: ' + error.message; }
-    report.hidden = true; help.hidden = false;
+    report.hidden = true;
   });
   report.querySelector('#byop-copy-report').addEventListener('click', async () => {
     const text = reportText.value || reportPayload();
@@ -253,18 +623,32 @@ function mountBootScreen() {
     if (!copied) {
       try { reportText.focus(); reportText.select(); copied = document.execCommand('copy'); } catch { copied = false; }
     }
-    copyStatus.textContent = copied ? 'Отчёт скопирован.' : 'Текст выделен — нажмите «Копировать» в меню iOS (или сделайте скриншот).';
+    copyStatus.textContent = copied ? 'Отчёт скопирован.' : 'Текст выделен — нажмите «Копировать» в меню iOS.';
   });
-}
+  if (new URLSearchParams(location.search).has('diag')) {
+    ui.diag.dataset.available = 'true';
+    ui.diag.hidden = false;
+    ui.diag.addEventListener('click', openReport);
+  } else {
+    ui.diag.hidden = true;
+  }
 
+  renderCopy();
+  showScreen('progress');
+  ui.text.textContent = bootText('checkingSaved');
+}
 function resetUi() {
+  state.error = null;
   ui.panel.hidden = false;
-  ui.progress.hidden = true;
-  ui.retry.hidden = true;
-  ui.pick.hidden = false;
-  ui.hint.hidden = true;
-  ui.text.classList.remove('error');
-  ui.text.textContent = '';
+  if (ui.text) { ui.text.classList.remove('error'); ui.text.textContent = ''; }
+  if (ui.hint) { ui.hint.hidden = true; ui.hint.textContent = ''; }
+  if (ui.retry) ui.retry.hidden = true;
+  if (ui.backRom) ui.backRom.hidden = true;
+  if (ui.progress) ui.progress.classList.add('byop-indeterminate');
+  if (ui.pick) ui.pick.hidden = false;
+  if (ui.input) ui.input.value = '';
+  ui.renderRomState?.();
+  ui.showEntryScreen?.();
   setStatus('idle');
 }
 
@@ -317,13 +701,14 @@ function fail(error) {
   state.error = error;
   state.building = false;
   console.error('[byop]', error);
+  ui.showScreen?.('progress');
   ui.panel.hidden = false;
-  ui.pick.hidden = true;
   ui.progress.hidden = true;
   ui.retry.hidden = false;
+  ui.backRom.hidden = false;
   ui.text.classList.add('error');
-  ui.text.textContent = `Не удалось запустить игру: ${error?.message || error}`;
-  ui.hint.textContent = 'Проверьте файл ROM (USA-версия, 1 048 576 байт) и повторите попытку.';
+  ui.text.textContent = `${bootText('failed')}: ${error?.message || error}`;
+  ui.hint.hidden = true;
   setStatus('error', String(error?.message || error));
   window.__BYOP_ERROR__ = String(error?.message || error);
 }
@@ -463,12 +848,15 @@ async function readSavedRom() {
 
 async function offerSavedRom() {
   const saved = await readSavedRom();
-  if (!saved) { resetUi(); return false; }
+  if (!saved) {
+    state.savedRom = null;
+    resetUi();
+    return false;
+  }
   state.savedRom = saved;
   ui.text.textContent = '';
-  ui.pick.hidden = true;
-  ui.startSaved.hidden = true;
-  ui.change.hidden = true;
+  ui.renderRomState?.();
+  ui.showScreen?.('progress');
   setTimeout(() => { if (!state.building && !state.host) startSavedRom(); }, 0);
   return true;
 }
@@ -914,34 +1302,66 @@ function hideBootScreen() {
 }
 
 function failScreen(message) {
+  ui.showScreen?.('progress');
   ui.panel.hidden = false;
-  ui.pick.hidden = true;
   ui.progress.hidden = true;
   ui.retry.hidden = false;
+  ui.backRom.hidden = false;
   ui.text.classList.add('error');
   ui.text.textContent = message;
 }
 
 /* ------------------------------------------------------------------ main -- */
 
-async function chooseRom(file) {
-  if (state.building) return;
-  if (file.size !== ROM_BYTES) {
-    fail(new Error(`нужно ровно ${ROM_BYTES} байт, а у файла ${file.size}`));
-    return;
+function isZipFile(file) {
+  return /\.zip$/i.test(file.name || '') || /zip/i.test(file.type || '');
+}
+
+/** Accept a raw .gen dump or a .zip archive that contains it. */
+async function handleRomFile(file) {
+  if (!file || state.building) return;
+  try {
+    if (isZipFile(file)) {
+      ui.showScreen?.('progress');
+      ui.hint.hidden = true;
+      ui.text.classList.remove('error');
+      ui.text.textContent = bootText('unpacking');
+      ui.progress.hidden = false;
+      ui.progress.classList.add('byop-indeterminate');
+      const archive = new Uint8Array(await file.arrayBuffer());
+      const found = await extractRomFromZip(archive);
+      if (found.bytes.length !== ROM_BYTES) {
+        fail(new Error(`${bootText('wrongSize').replace('{size}', found.bytes.length)} (${found.name})`));
+        return;
+      }
+      startRom(found.bytes, found.name);
+      return;
+    }
+    if (file.size !== ROM_BYTES) {
+      fail(new Error(bootText('wrongSize').replace('{size}', file.size)));
+      return;
+    }
+    const romBytes = new Uint8Array(await file.arrayBuffer());
+    startRom(romBytes, file.name);
+  } catch (error) {
+    fail(new Error(`${bootText('zipFailed')}: ${error?.message || error}`));
   }
-  const romBytes = new Uint8Array(await file.arrayBuffer());
-  startRom(romBytes, file.name);
+}
+
+async function chooseRom(file) {
+  return handleRomFile(file);
 }
 
 async function startRom(romBytes, name, { saved = false } = {}) {
   if (state.building || state.host) return;
   state.building = true;
   state.error = null;
-  ui.pick.hidden = true;
-  ui.startSaved.hidden = true;
-  ui.change.hidden = true;
+  ui.showScreen?.('progress');
+  ui.text.classList.remove('error');
+  ui.text.textContent = '';
+  ui.hint.hidden = true;
   ui.retry.hidden = true;
+  ui.backRom.hidden = true;
   ui.progress.hidden = false;
   ui.progress.classList.add('byop-indeterminate');
   try {
@@ -1233,12 +1653,11 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     installStartupHooks();
     const shellWatchdog = setTimeout(() => {
       if (window.__DUNE_UI__) return;
+      ui.showScreen?.('progress');
       ui.panel.hidden = false;
-      ui.pick.hidden = true;
-      ui.startSaved.hidden = true;
-      ui.change.hidden = false;
       ui.progress.hidden = true;
       ui.retry.hidden = false;
+      ui.backRom.hidden = false;
       ui.text.classList.add('error');
       ui.text.textContent = 'Интерфейс игры не запустился. Перезагрузите страницу или пришлите отчёт диагностики (?diag=1).';
       setStatus('error', 'shell import did not finish');
@@ -1486,12 +1905,10 @@ async function startRom(romBytes, name, { saved = false } = {}) {
           return;
         }
         if (ui.view === 'home' && !visible) {
-          ui.panel.hidden = false;
-          ui.pick.hidden = true;
-          ui.startSaved.hidden = true;
-          ui.change.hidden = false;
+          ui.showScreen?.('progress');
           ui.progress.hidden = true;
           ui.retry.hidden = false;
+          ui.backRom.hidden = false;
           ui.text.classList.add('error');
           ui.text.textContent = 'Интерфейс загрузился, но главный экран не отрисовался. Нажмите «Перезагрузить» или пришлите отчёт (?diag=1).';
           setStatus('error', 'home screen has no visible controls');
@@ -1516,7 +1933,10 @@ if (typeof window.__BYOP_STATUS__ === 'undefined') setStatus('idle');
 // A previously validated ROM stays on this device, so a reload should not ask
 // for the file again; ?rom=pick forces the picker (e.g. to switch dumps).
 if (new URLSearchParams(location.search).get('rom') === 'pick') {
-  resetUi();
+  state.savedRom = null;
+  ui.renderRomState?.();
+  ui.showEntryScreen?.({ forceRom: true });
+  setStatus('idle');
 } else {
   offerSavedRom().catch((error) => { console.warn('[byop] saved ROM unavailable:', error.message); resetUi(); });
 }
