@@ -2,7 +2,8 @@
 
 [**Открыть тестовую сборку**](https://superoles-red.github.io/dune-web/) ·
 [CI](https://github.com/superoles-red/dune-web/actions) ·
-[Issues](https://github.com/superoles-red/dune-web/issues)
+[Issues](https://github.com/superoles-red/dune-web/issues) ·
+[Поддержать проект](https://boosty.to/classicgamesports)
 
 Неофициальный веб-порт Dune для Sega Genesis (USA). Игра **не поставляется**: вы приносите
 свой ROM (1 048 576 байт, USA-версия), ядро игры перекомпилируется **в вашем браузере** и

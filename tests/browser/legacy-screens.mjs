@@ -41,6 +41,16 @@ try {
   });
   const shot = (name) => page.screenshot({ path: path.join(OUT, name) });
   const click = async (id) => page.evaluate((elementId) => document.getElementById(elementId)?.click(), id);
+  // SUPPORT is the project's Boosty page: one tap must open it directly.
+  const supportUrl = await page.evaluate(() => {
+    const original = window.open;
+    let opened = null;
+    window.open = (url) => { opened = String(url); return null; };
+    try { document.getElementById('home-support')?.click(); } finally { window.open = original; }
+    return opened;
+  });
+  console.log('support url:', JSON.stringify(supportUrl));
+  if (supportUrl !== 'https://boosty.to/classicgamesports') note(`SUPPORT opens ${JSON.stringify(supportUrl)}, expected https://boosty.to/classicgamesports`);
   const back = async () => {
     const clicked = await page.evaluate(() => {
       const buttons = [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null);

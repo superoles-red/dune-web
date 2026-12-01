@@ -6,6 +6,8 @@ import {NativeConfirmation} from './confirm-dialog.mjs?v=20261123-install-first'
 import {displayMissionName} from './campaign-names.mjs';
 import {drawOptionsScene} from './options-layout.mjs';
 import {LANGUAGES} from './i18n.mjs?v=20261123-support';
+
+const SUPPORT_URL='https://boosty.to/classicgamesports';
 import {drawLocalizedResults,drawLocalizedSceneLabels} from './localized-results.mjs';
 import {createSaveFile,parseSaveFile,commitSaveFile,MAX_SAVE_FILE_BYTES} from './save-files.mjs?v=20261123-map-safe-area';
 import {downloadSave,pickSaveFile} from './browser-features.mjs?v=20261123-install-first';
@@ -508,14 +510,10 @@ export class GameInterface {
   if(level>0&&(this.state[kind]===0||this.state[kind]===false))this.input(2,row);
   this.refreshAudioLabels();this.uiSound();return true;
  }
- async openSupport(){
-  const ru=!!this.art.language?.russian;
-  const repo='https://github.com/superoles-red/dune-web';
-  const title=ru?'ПОДДЕРЖАТЬ ПРОЕКТ?':'SUPPORT THE PROJECT?';
-  const lines=ru
-   ?['Спасибо, что играете!','Поддержать можно бесплатно: поставить звезду на GitHub, рассказать о проекте или сообщить о проблеме.','Открыть страницу проекта?']
-   :['Thank you for playing!','You can support it for free: star the project on GitHub, share it, or report an issue.','Open the project page?'];
-  if(await this.dialog.ask({title,lines,confirm:ru?'ОТКРЫТЬ':'OPEN'})) this.platform?.openSupport?.(repo);
+ openSupport(){
+  // The SUPPORT control is the project's Boosty page (user request): one tap
+  // opens https://boosty.to/classicgamesports directly, no extra dialog.
+  this.platform?.openSupport?.(SUPPORT_URL);
  }
  creditsText(){
   const ru=!!this.art.language?.russian;
