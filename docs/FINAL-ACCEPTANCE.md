@@ -7,7 +7,11 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: ac9dd54 (15 раунд финальной приёмки).
+Последний проверенный деплой: `b99c137` (build `a3b7f6ad3c11`, runtime `662dc819…`).
+Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
+(`PHONE_URL=…` → PHONE PRESENTATION OK) и `tests/browser/webkit-legacy.mjs`
+(`LEGACY_URL=…` → WEBKIT-LEGACY OK, map presentation `expanded`, canvas 780×1688).
+Приёмка на чистом дереве: run `20261201T043217Z-b99c137` — **ACCEPTED**.
 Репозиторий: superoles-red/dune-web (main, GitHub Pages деплой из Actions).
 
 ## Что должно было получиться
