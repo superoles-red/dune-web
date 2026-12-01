@@ -7,14 +7,16 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `acbfd24` (build `f958f1c87f1d`, runtime `62ef6a3a…`).
+Последний проверенный деплой: `9c42f89` (build `f40e9d0e8072`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
-возвращает звук, полный экран/флайовер OK) и `tests/browser/overscan.mjs`
-(`OVERSCAN_URL=…` → OVERSCAN OK: чёрный оверскан + белая линия границы на всех
-четырёх краях, проекция тапа = камера); WebKit:
-`tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` → WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T064410Z-acbfd24` — **ACCEPTED**
+возвращает звук и тот же вид карты (камера до/после ±2 px), полный
+экран/флайовер OK) и `tests/browser/overscan.mjs`
+(`OVERSCAN_URL=…` → OVERSCAN OK: чёрный оверскан + **серая линия границы только
+по периметру** (в углах без нахлёста) на всех четырёх краях, проекция тапа =
+камера); WebKit: `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` →
+WEBKIT-LEGACY OK).
+Приёмка на чистом дереве: run `20261201T072441Z-9c42f89` — **ACCEPTED**
 (16 проверок + визуал 13/13).
 Репозиторий: superoles-red/dune-web (main, GitHub Pages деплой из Actions).
 
