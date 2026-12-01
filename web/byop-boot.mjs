@@ -62,7 +62,7 @@ const BOOT_REPO_URL = 'https://github.com/superoles-red/dune-web';
 const BOOT_QUERIES = ['Dune - The Battle for Arrakis (USA).gen', 'dune The Battle for Arrakis rom'];
 const BOOT_COPY = {
   ru: {
-    kicker: 'DUNE · THE BATTLE FOR ARRAKIS',
+    kicker: 'DUNE',
     checkingRom: 'Проверяем сохранённый ROM на устройстве…',
     installTitle: 'УСТАНОВИТЬ DUNE',
     installCoverTitle: 'КАК УСТАНОВИТЬ',
@@ -76,32 +76,19 @@ const BOOT_COPY = {
     installAndroidManual: 'Если кнопки нет: меню браузера (⋮) → «Установить приложение» или «Добавить на главный экран».',
     installDesktopHint: 'Откройте Dune в Chrome или Safari и установите как приложение: меню браузера → «Установить приложение» (в Safari — «Файл» → «Добавить в Dock»).',
     installSuccess: 'Готово — Dune установлена. Откройте её с иконки.',
-    cardTitle: 'DUNE · THE BATTLE FOR ARRAKIS',
-    cardMeta: '1994 · SEGA GENESIS · СТРАТЕГИЯ',
-    badgeNeedRom: 'НУЖЕН ФАЙЛ ИГРЫ',
-    badgeRomAdded: 'ROM ДОБАВЛЕН',
+    cardName: 'THE BATTLE FOR ARRAKIS',
+    cardMeta: 'SEGA',
+    romAdded: 'ROM ДОБАВЛЕН',
     addRomTitle: 'ДОБАВИТЬ ФАЙЛ ИГРЫ .GEN',
-    addRomDesc: '.gen, .bin, .md или .zip · 1 МиБ',
-    romAddedDesc: '{name} · {size} · дамп подходит',
     play: 'ИГРАТЬ',
     changeRom: 'ДРУГОЙ ФАЙЛ',
-    findRom: 'КАК НАЙТИ ROM?',
+    findRom: 'КАК НАЙТИ ФАЙЛ?',
     aboutButton: 'О ПРОЕКТЕ',
-    cardNote: 'Без файла ROM игра не запустится. Мы его не поставляем.',
-    fileHelpTitle: 'КАКОЙ ФАЙЛ НУЖЕН',
-    fileHelpSubtitle: 'Один файл. Один раз.',
-    fileGame: 'Игра',
-    fileGameValue: 'Dune — The Battle for Arrakis (Sega Genesis, USA)',
-    fileFile: 'Файл',
-    fileFileValue: 'дамп картриджа .gen / .bin / .md или .zip',
-    fileSize: 'Размер',
-    fileSizeValue: '1 048 576 байт (1 МиБ)',
-    fileAccept: 'Подойдёт',
-    fileAcceptValue: 'дамп USA-версии Dune: The Battle for Arrakis',
-    fileNote: 'Из «Файлов», iCloud или с компьютера.\nФайл останется на устройстве.',
-    filePrivacy: 'Файл игры у нас не поставляется\nи никуда не отправляется.',
-    searchLabel: 'Где найти ROM: поищите один из запросов',
-    copyQuery: 'КОПИРОВАТЬ',
+    helpTitle: 'ГДЕ ВЗЯТЬ ФАЙЛ ИГРЫ',
+    helpIntro: 'Мы не можем поставлять файл игры — проект заблокируют за нарушение авторских прав. В оболочке нет игровых данных.',
+    searchLabel: 'Поищите в интернете:',
+    helpOr: 'или',
+    helpDownload: 'Скачайте файл .gen (можно архив .zip с игрой) и добавьте его сюда кнопкой «Добавить файл игры» — он останется только на вашем устройстве.',
     copiedQuery: 'СКОПИРОВАНО',
     chooseFile: 'ВЫБРАТЬ ФАЙЛ',
     back: 'НАЗАД',
@@ -138,32 +125,19 @@ const BOOT_COPY = {
     installAndroidManual: 'If the button is missing: browser menu (⋮) → Install app or Add to Home screen.',
     installDesktopHint: 'Open Dune in Chrome or Safari and install it as an app: browser menu → Install app (Safari: File → Add to Dock).',
     installSuccess: 'Done — Dune is installed. Open it from its icon.',
-    cardTitle: 'DUNE · THE BATTLE FOR ARRAKIS',
-    cardMeta: '1994 · SEGA GENESIS · STRATEGY',
-    badgeNeedRom: 'GAME FILE REQUIRED',
-    badgeRomAdded: 'ROM ADDED',
+    cardName: 'THE BATTLE FOR ARRAKIS',
+    cardMeta: 'SEGA',
+    romAdded: 'ROM ADDED',
     addRomTitle: 'ADD GAME FILE .GEN',
-    addRomDesc: '.gen, .bin, .md or .zip · 1 MiB',
-    romAddedDesc: '{name} · {size} · dump is supported',
     play: 'PLAY',
     changeRom: 'ANOTHER FILE',
-    findRom: 'WHERE TO FIND THE ROM?',
+    findRom: 'WHERE TO FIND THE FILE?',
     aboutButton: 'ABOUT THE PROJECT',
-    cardNote: 'The game will not start without a ROM file. We do not ship it.',
-    fileHelpTitle: 'WHICH FILE IS NEEDED',
-    fileHelpSubtitle: 'One file. Once.',
-    fileGame: 'Game',
-    fileGameValue: 'Dune — The Battle for Arrakis (Sega Genesis, USA)',
-    fileFile: 'File',
-    fileFileValue: 'cartridge dump .gen / .bin / .md or a .zip',
-    fileSize: 'Size',
-    fileSizeValue: '1,048,576 bytes (1 MiB)',
-    fileAccept: 'Works',
-    fileAcceptValue: 'a USA dump of Dune: The Battle for Arrakis',
-    fileNote: 'From Files, iCloud or a computer.\nThe file stays on your device.',
-    filePrivacy: 'We do not ship the game file\nand never upload it.',
-    searchLabel: 'Where to find the ROM: search one of these queries',
-    copyQuery: 'COPY',
+    helpTitle: 'WHERE TO GET THE GAME FILE',
+    helpIntro: 'We cannot ship the game file — the project would be blocked for copyright infringement. The shell contains no game data.',
+    searchLabel: 'Search the internet:',
+    helpOr: 'or',
+    helpDownload: 'Download a .gen file (a .zip archive with the game is fine too) and add it here with the “Add game file” button — it stays only on your device.',
     copiedQuery: 'COPIED',
     chooseFile: 'CHOOSE FILE',
     back: 'BACK',
@@ -272,6 +246,18 @@ function mountBootScreen() {
       color:#c9a75a;font:bold 12px/1.3 ui-monospace,monospace;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;text-decoration:none}
     .byop-file{position:relative}
     .byop-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+    .byop-file-button{width:100%;min-height:54px;padding:12px;background:#05050d;border:2px solid #e0b64c;color:#f3dfa4;
+      font:bold 13px/1.3 ui-monospace,monospace;letter-spacing:.6px;text-transform:uppercase;cursor:pointer;text-align:center}
+    .byop-file-button:active{border-style:inset}
+    .byop-query-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:64px;padding:11px;
+      background:#05050d;border:2px solid #e0b64c;color:#f3dfa4;font:bold 13.5px/1.35 ui-monospace,monospace;letter-spacing:.3px;
+      text-transform:uppercase;cursor:pointer;text-align:center;overflow-wrap:anywhere}
+    .byop-query-toggle:active{border-style:inset}
+    .byop-copy-hint{font:bold 10px/1.2 ui-monospace,monospace;letter-spacing:.7px;color:#7ef0a2;text-transform:uppercase}
+    .byop-or{margin:0;text-align:center;color:#c9a75a;font:bold 11px/1.2 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase}
+    .byop-help{gap:11px}
+    .byop-help h2{text-align:center}
+    .byop-help .byop-copy{text-align:center}
     .byop-step{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:#05050d;border:2px solid #3c3a5c;
       color:#e2dcf2;text-align:left;font:bold 13px/1.3 ui-monospace,monospace;letter-spacing:.4px;cursor:pointer;text-transform:uppercase}
     .byop-step .num{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;border:2px solid #3c3a5c;color:#9bb7e8;font-size:12px}
@@ -369,52 +355,27 @@ function mountBootScreen() {
         </section>
 
         <section id="byop-screen-card" class="byop-screen" hidden>
+          <h2 data-copy="cardName"></h2>
           <p class="byop-copy byop-small" data-copy="cardMeta"></p>
-          <span id="byop-card-badge" class="byop-badge" data-copy="badgeNeedRom"></span>
-          <button id="byop-add-rom" class="byop-step on" type="button">
-            <span class="num">1</span>
-            <span class="text"><span data-copy="addRomTitle"></span><small data-copy="addRomDesc"></small></span>
-            <span class="chev">›</span>
-          </button>
+          <button id="byop-add-rom" class="byop-file-button" type="button" data-copy="addRomTitle"></button>
+          <input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden>
           <div id="byop-rom-done" class="byop-step done" hidden>
             <span class="num">✓</span>
-            <span class="text"><span data-copy="badgeRomAdded"></span><small id="byop-rom-done-desc"></small></span>
+            <span class="text"><span data-copy="romAdded"></span><small id="byop-rom-done-desc"></small></span>
           </div>
           <button id="byop-start-saved" class="byop-btn" type="button" hidden data-copy="play"></button>
           <button id="byop-change" class="byop-btn secondary" type="button" hidden data-copy="changeRom"></button>
           <button id="byop-find-rom" class="byop-link" type="button" data-copy="findRom"></button>
-          <p class="byop-copy byop-small" data-copy="cardNote"></p>
           <button id="byop-card-about" class="byop-link" type="button" data-copy="aboutButton"></button>
         </section>
 
-        <section id="byop-screen-file-help" class="byop-screen" hidden>
-          <h2 data-copy="fileHelpTitle"></h2>
-          <p class="byop-copy byop-small" data-copy="fileHelpSubtitle"></p>
-          <dl class="byop-table">
-            <div><dt data-copy="fileGame"></dt><dd data-copy="fileGameValue"></dd></div>
-            <div><dt data-copy="fileFile"></dt><dd data-copy="fileFileValue"></dd></div>
-            <div><dt data-copy="fileSize"></dt><dd data-copy="fileSizeValue"></dd></div>
-            <div><dt data-copy="fileAccept"></dt><dd data-copy="fileAcceptValue"></dd></div>
-          </dl>
-          <div class="byop-actions">
-            <label id="byop-pick" class="byop-btn byop-file"><span data-copy="chooseFile"></span>
-              <input id="byop-rom" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden></label>
-          </div>
-          <p class="byop-copy byop-small" data-copy="fileNote"></p>
-          <p class="byop-copy byop-small" data-copy="filePrivacy"></p>
-          <button id="byop-file-help-back" class="byop-link" type="button" data-copy="back"></button>
-        </section>
-
-        <section id="byop-screen-rom-help" class="byop-screen" hidden>
-          <h2 data-copy="fileHelpTitle"></h2>
-          <p class="byop-copy byop-small" data-copy="searchLabel"></p>
+        <section id="byop-screen-rom-help" class="byop-screen byop-help" hidden>
+          <h2 data-copy="helpTitle"></h2>
+          <p class="byop-copy byop-small" data-copy="helpIntro"></p>
+          <p class="byop-label" data-copy="searchLabel"></p>
           <div id="byop-queries" class="byop-queries"></div>
-          <p class="byop-copy byop-small" data-copy="filePrivacy"></p>
-          <div class="byop-actions">
-            <label id="byop-pick-help" class="byop-btn byop-file"><span data-copy="chooseFile"></span>
-              <input id="byop-rom-help-input" type="file" accept=".gen,.bin,.md,.rom,.zip,application/zip,application/octet-stream" hidden></label>
-          </div>
-          <button id="byop-rom-help-back" class="byop-link" type="button" data-copy="back"></button>
+          <p class="byop-copy byop-small" data-copy="helpDownload"></p>
+          <button id="byop-rom-help-back" class="byop-btn secondary" type="button" data-copy="back"></button>
         </section>
 
         <section id="byop-screen-about" class="byop-screen byop-legal" hidden>
@@ -445,10 +406,8 @@ function mountBootScreen() {
 
   ui.panel = panel;
   ui.text = panel.querySelector('#byop-text');
-  ui.pick = panel.querySelector('#byop-pick');
   ui.input = panel.querySelector('#byop-rom');
-  ui.pickHelp = panel.querySelector('#byop-pick-help');
-  ui.inputHelp = panel.querySelector('#byop-rom-help-input');
+  ui.inputHelp = null;
   ui.progress = panel.querySelector('#byop-progress');
   ui.fill = panel.querySelector('#byop-fill');
   ui.hint = panel.querySelector('#byop-hint');
@@ -460,7 +419,6 @@ function mountBootScreen() {
   ui.change = panel.querySelector('#byop-change');
   ui.addRom = panel.querySelector('#byop-add-rom');
   ui.findRom = panel.querySelector('#byop-find-rom');
-  ui.cardBadge = panel.querySelector('#byop-card-badge');
   ui.romDone = panel.querySelector('#byop-rom-done');
   ui.romDoneDesc = panel.querySelector('#byop-rom-done-desc');
   ui.installStatus = panel.querySelector('#byop-install-status');
@@ -476,7 +434,6 @@ function mountBootScreen() {
   ui.screens = {
     install: panel.querySelector('#byop-screen-install'),
     card: panel.querySelector('#byop-screen-card'),
-    'file-help': panel.querySelector('#byop-screen-file-help'),
     'rom-help': panel.querySelector('#byop-screen-rom-help'),
     about: panel.querySelector('#byop-screen-about'),
     progress: panel.querySelector('#byop-screen-progress'),
@@ -491,9 +448,9 @@ function mountBootScreen() {
   let previousScreen = 'card';
 
   const screenLabel = (name) => (name === 'install' ? bootText('installTitle')
-    : name === 'card' ? bootText('cardTitle')
+    : name === 'card' ? `${bootText('cardName')} — ${bootText('cardMeta')}`
       : name === 'about' ? bootText('aboutTitle')
-        : name === 'file-help' || name === 'rom-help' ? bootText('fileHelpTitle')
+        : name === 'rom-help' ? bootText('helpTitle')
           : bootText('progressTitle'));
   function showScreen(name) {
     if (name !== 'about') previousScreen = name;
@@ -554,48 +511,45 @@ function mountBootScreen() {
 
   function renderQueries() {
     ui.queries.replaceChildren();
-    for (const query of BOOT_QUERIES) {
-      const row = document.createElement('div');
-      row.className = 'byop-query';
-      const code = document.createElement('code');
-      code.textContent = query;
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.className = 'byop-mini';
-      copy.textContent = bootText('copyQuery');
-      copy.addEventListener('click', async () => {
-        let copied = false;
-        try { await navigator.clipboard.writeText(query); copied = true; } catch { /* fallback */ }
-        if (!copied) {
-          try {
-            const area = document.createElement('textarea');
-            area.value = query;
-            area.style.position = 'fixed';
-            area.style.opacity = '0';
-            document.body.append(area);
-            area.select();
-            copied = document.execCommand('copy');
-            area.remove();
-          } catch { copied = false; }
-        }
-        copy.textContent = bootText(copied ? 'copiedQuery' : 'copyQuery');
-        setTimeout(() => { copy.textContent = bootText('copyQuery'); }, 1500);
-      });
-      const google = document.createElement('a');
-      google.className = 'byop-mini';
-      google.href = 'https://www.google.com/search?q=' + encodeURIComponent(query);
-      google.target = '_blank';
-      google.rel = 'noopener';
-      google.textContent = 'Google';
-      const duck = document.createElement('a');
-      duck.className = 'byop-mini';
-      duck.href = 'https://duckduckgo.com/?q=' + encodeURIComponent(query);
-      duck.target = '_blank';
-      duck.rel = 'noopener';
-      duck.textContent = 'DuckDuckGo';
-      row.append(code, copy, google, duck);
-      ui.queries.append(row);
-    }
+    const copyQuery = async (query, hint) => {
+      let copied = false;
+      try { await navigator.clipboard.writeText(query); copied = true; } catch { /* fallback */ }
+      if (!copied) {
+        try {
+          const area = document.createElement('textarea');
+          area.value = query;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.append(area);
+          area.select();
+          copied = document.execCommand('copy');
+          area.remove();
+        } catch { copied = false; }
+      }
+      hint.textContent = copied ? bootText('copiedQuery') : '';
+      hint.hidden = !copied;
+      if (copied) setTimeout(() => { hint.hidden = true; }, 1800);
+    };
+    BOOT_QUERIES.forEach((query, index) => {
+      if (index > 0) {
+        const or = document.createElement('p');
+        or.className = 'byop-or';
+        or.textContent = bootText('helpOr');
+        ui.queries.append(or);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'byop-query-toggle';
+      button.dataset.query = query;
+      const text = document.createElement('span');
+      text.textContent = query;
+      const hint = document.createElement('small');
+      hint.className = 'byop-copy-hint';
+      hint.hidden = true;
+      button.append(text, hint);
+      button.addEventListener('click', () => copyQuery(query, hint));
+      ui.queries.append(button);
+    });
   }
 
   function renderAbout() {
@@ -610,16 +564,11 @@ function mountBootScreen() {
 
   function renderCard() {
     const saved = state.savedRom;
-    ui.cardBadge.textContent = saved ? bootText('badgeRomAdded') : bootText('badgeNeedRom');
-    ui.cardBadge.classList.toggle('added', !!saved);
     ui.addRom.hidden = !!saved;
     ui.romDone.hidden = !saved;
     ui.startSaved.hidden = !saved;
     ui.change.hidden = !saved;
-    if (saved) {
-      const size = `${Math.round(saved.bytes.length / 1024)} КиБ`;
-      ui.romDoneDesc.textContent = bootText('romAddedDesc', { name: saved.name || 'Dune (USA).gen', size });
-    }
+    if (saved) ui.romDoneDesc.textContent = saved.name || 'Dune (USA).gen';
   }
 
   function renderCopy() {
@@ -660,7 +609,6 @@ function mountBootScreen() {
   ui.renderCard = renderCard;
   ui.renderRomState = renderCard;
 
-  function openFileHelp() { showScreen('file-help'); }
   async function requestInstall() {
     if (installBusy) return;
     if (installed) { bootRememberInstalled(); showCard(); return; }
@@ -688,24 +636,15 @@ function mountBootScreen() {
     if (file) handleRomFile(file);
     ui.input.value = '';
   });
-  ui.inputHelp.addEventListener('change', () => {
-    const file = ui.inputHelp.files?.[0];
-    if (file) handleRomFile(file);
-    ui.inputHelp.value = '';
-  });
-  ui.addRom.addEventListener('click', openFileHelp);
+  const chooseFile = () => { ui.input.value = ''; ui.input.click(); };
+  ui.addRom.addEventListener('click', chooseFile);
   ui.findRom.addEventListener('click', () => showScreen('rom-help'));
-  ui.change.addEventListener('click', () => {
-    state.savedRom = null;
-    renderCard();
-    openFileHelp();
-  });
+  ui.change.addEventListener('click', chooseFile);
   ui.startSaved.addEventListener('click', () => startSavedRom());
   ui.installAndroidBtn.addEventListener('click', requestInstall);
   panel.querySelector('#byop-install-about').addEventListener('click', () => showScreen('about'));
   panel.querySelector('#byop-card-about').addEventListener('click', () => showScreen('about'));
   panel.querySelector('#byop-about-back').addEventListener('click', () => showScreen(previousScreen === 'about' ? 'card' : previousScreen));
-  panel.querySelector('#byop-file-help-back').addEventListener('click', () => showScreen('card'));
   panel.querySelector('#byop-rom-help-back').addEventListener('click', () => showScreen('card'));
   ui.backRom.addEventListener('click', () => {
     state.error = null;
@@ -746,7 +685,7 @@ function mountBootScreen() {
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && state.view === 'about') { event.preventDefault(); showScreen(previousScreen); }
   });
-  for (const screen of [ui.screens.card, ui.screens['file-help'], ui.screens['rom-help']]) {
+  for (const screen of [ui.screens.card, ui.screens['rom-help']]) {
     for (const type of ['dragenter', 'dragover']) screen.addEventListener(type, (event) => event.preventDefault());
     screen.addEventListener('drop', (event) => {
       event.preventDefault();
@@ -835,7 +774,6 @@ function resetUi() {
   if (ui.backRom) ui.backRom.hidden = true;
   if (ui.progress) ui.progress.classList.add('byop-indeterminate');
   if (ui.input) ui.input.value = '';
-  if (ui.inputHelp) ui.inputHelp.value = '';
   ui.showInstallOrCard?.();
   setStatus('idle');
 }

@@ -267,8 +267,10 @@ img,svg{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
     }, 1000);
   }
   function record(message, detail) {
+    // Diagnostics are for ?diag=1 / the report button, not for players: an
+    // unexpected console error must not cover the game with a debug panel.
     errors.push({ message: String(message).slice(0, 500), detail: detail ? String(detail).slice(0, 800) : null, at: Date.now() });
-    panel();
+    if (typeof console !== 'undefined' && console.error) console.error('[dune]', message);
   }
   window.addEventListener('error', function (event) {
     if (!event || !event.message) return;

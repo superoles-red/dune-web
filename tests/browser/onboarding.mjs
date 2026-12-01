@@ -65,6 +65,7 @@ function newPage({ ua, installed = false }) {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU', userAgent: ua,
   }).then((ctx) => ctx);
   return context.then(async (ctx) => {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     const page = await ctx.newPage();
     await page.addInitScript(({ installed }) => {
       // Real-player behaviour: the automation flag must not bypass the install
@@ -89,7 +90,7 @@ async function readUi(page) {
       heading: section?.querySelector('h2')?.textContent?.trim() || null,
       steps: [...(section?.querySelectorAll('.byop-steps li') || [])].map((li) => li.textContent.trim()),
       badges: [...(section?.querySelectorAll('.byop-badge') || [])].map((b) => b.textContent.trim()),
-      queries: [...(panel?.querySelectorAll('.byop-query code') || [])].map((c) => c.textContent),
+      queries: [...(panel?.querySelectorAll('.byop-query-toggle') || [])].map((button) => button.dataset.query || button.textContent.trim()),
       aboutButtons: [...document.querySelectorAll('#byop-screen-about [data-copy]')].map((e) => e.textContent.trim()),
       appIcon: (() => { const image = document.getElementById('byop-appicon'); return image ? { complete: image.complete, width: image.naturalWidth } : null; })(),
       buttons, viewport: { w: innerWidth, h: innerHeight },
@@ -145,7 +146,25 @@ try {
     await page.evaluate(() => document.getElementById('byop-about-back').click());
     await page.waitForTimeout(250);
     if ((await readUi(page)).screen !== 'install') note('About screen did not return to the install gate');
-    if (errors.length) note(`console errors on the install gate: ${errors.slice(0, 3).join(' | ')}`);
+
+    // A normal page error must not cover the UI with the diagnostic text panel
+    // (the user saw it in the browser); diagnostics stay behind ?diag=1.
+    await page.evaluate(() => { setTimeout(() => { throw new Error('onboarding probe'); }, 0); });
+    await page.waitForTimeout(600);
+    const debugPanel = await page.evaluate(() => ({
+      panel: !!document.getElementById('byop-error-panel'),
+      recorded: (window.__DUNE_ERRORS__ || []).some((entry) => /onboarding probe/.test(entry.message)),
+    }));
+    if (debugPanel.panel) note('a page error opened the debug/report panel over the onboarding UI');
+    if (!debugPanel.recorded) note('page errors are no longer collected for diagnostics');
+    const diagPage = await context.newPage();
+    await diagPage.goto(URL + '?diag=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await diagPage.waitForTimeout(1200);
+    const diagPanel = await diagPage.evaluate(() => !!document.getElementById('byop-error-panel'));
+    if (!diagPanel) note('?diag=1 no longer shows the diagnostic panel');
+    await diagPage.close();
+    const unexpectedErrors = errors.filter((message) => !/onboarding probe/.test(message));
+    if (unexpectedErrors.length) note(`console errors on the install gate: ${unexpectedErrors.slice(0, 3).join(' | ')}`);
     await context.close();
   }
 
@@ -189,37 +208,59 @@ try {
     }, { sha: ROM_SHA, gameB64 });
 
     let ui = await readUi(page);
-    console.log('card:', JSON.stringify({ screen: ui.screen, badge: ui.badges, heading: ui.heading }));
+    console.log('card:', JSON.stringify({ screen: ui.screen, heading: ui.heading, buttons: ui.buttons.map((button) => button.text) }));
     if (ui.screen !== 'card') note(`installed app shows screen=${ui.screen}, expected card`);
-    if (!ui.badges.some((badge) => /нужен файл игры/i.test(badge))) note(`card badge is ${JSON.stringify(ui.badges)}`);
-    if (!ui.buttons.some((button) => /как найти rom/i.test(button.text))) note('card has no separate HOW TO FIND ROM button');
+    if (!/the battle for arrakis/i.test(ui.heading || '')) note(`card game name is ${JSON.stringify(ui.heading)}`);
+    const cardText = await page.evaluate(() => document.getElementById('byop-screen-card')?.textContent || '');
+    if (!/\bsega\b/i.test(cardText)) note('card does not show SEGA');
+    if (/1994|genesis|стратегия/i.test(cardText)) note('card still shows the year / SEGA GENESIS / genre line');
+    if (/нужен файл игры/i.test(cardText)) note('card still shows the "game file required" badge');
+    if (/без файла rom игра не запустится/i.test(cardText)) note('card still shows the "game will not start without ROM" note');
+    const addButton = ui.buttons.find((button) => /добавить файл игры/i.test(button.text));
+    if (!addButton) note('card has no ADD GAME FILE button');
+    else if (/^\s*1\b|1\s*·|миб|\bкб\b/.test(addButton.text)) note(`ADD GAME FILE button still has a step number or size: ${JSON.stringify(addButton.text)}`);
+    if (!ui.buttons.some((button) => /как найти файл/i.test(button.text))) note('card has no separate HOW TO FIND FILE button');
+    if (ui.buttons.some((button) => /найти rom/i.test(button.text))) note('card still calls it "find ROM" instead of "find file"');
     await shot(page, '05-card');
 
-    // The separate ROM help screen has the required file passport and queries.
+    // The separate help screen follows the tetris layout: explanation, two
+    // copy-to-clipboard queries separated by "или", download hint, BACK only.
     await page.evaluate(() => document.getElementById('byop-find-rom').click());
     await page.waitForTimeout(300);
     ui = await readUi(page);
-    if (ui.screen !== 'rom-help') note(`find-ROM shows screen=${ui.screen}, expected rom-help`);
-    if (!ui.queries.includes('Dune - The Battle for Arrakis (USA).gen')) note('ROM help misses the .gen search query');
-    if (!ui.queries.includes('dune The Battle for Arrakis rom')) note('ROM help misses the "dune The Battle for Arrakis rom" query');
+    if (ui.screen !== 'rom-help') note(`find-file shows screen=${ui.screen}, expected rom-help`);
+    if (!/где взять файл игры/i.test(ui.heading || '')) note(`help heading is ${JSON.stringify(ui.heading)}`);
+    const helpText = await page.evaluate(() => document.getElementById('byop-screen-rom-help')?.textContent || '');
+    if (!/авторских прав|copyright/i.test(helpText)) note('help screen has no copyright explanation');
+    if (!/поищите в интернете|search the internet/i.test(helpText)) note('help screen has no "search the internet" label');
+    if (!/скачайте файл|download a \.gen/i.test(helpText)) note('help screen has no download/add hint');
+    if (!ui.queries.includes('Dune - The Battle for Arrakis (USA).gen')) note('help screen misses the .gen search query');
+    if (!ui.queries.includes('dune The Battle for Arrakis rom')) note('help screen misses the "dune The Battle for Arrakis rom" query');
+    const queryButtons = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-rom-help .byop-query-toggle')].map((button) => button.textContent.trim()));
+    if (queryButtons.length !== 2) note(`help screen has ${queryButtons.length} query buttons, expected 2`);
+    const orLabels = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-rom-help .byop-or')].filter((node) => !node.hidden).length);
+    if (orLabels !== 1) note(`help screen should separate the two queries with one "или"/"or" label (got ${orLabels})`);
+    const helpButtons = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-rom-help button')].filter((button) => !button.hidden).map((button) => button.textContent.trim()));
+    if (helpButtons.some((text) => /выбрать файл|choose file/i.test(text))) note('help screen still has a choose-file button');
+    await page.evaluate(() => document.querySelector('#byop-screen-rom-help .byop-query-toggle')?.click());
+    await page.waitForTimeout(250);
+    const copied = await page.evaluate(() => {
+      const hint = document.querySelector('#byop-screen-rom-help .byop-copy-hint');
+      return hint && !hint.hidden ? hint.textContent.trim() : '';
+    });
+    if (!/скопировано|copied/i.test(copied)) note(`copying a query does not show the copied hint (got ${JSON.stringify(copied)})`);
     await shot(page, '06-rom-help');
     await page.evaluate(() => document.getElementById('byop-rom-help-back').click());
     await page.waitForTimeout(250);
+    if ((await readUi(page)).screen !== 'card') note('help screen did not return to the card');
 
-    // "Which file is needed" screen with the file table and the picker.
-    await page.evaluate(() => document.getElementById('byop-add-rom').click());
-    await page.waitForTimeout(300);
-    ui = await readUi(page);
-    if (ui.screen !== 'file-help') note(`add-ROM shows screen=${ui.screen}, expected file-help`);
-    const table = await page.evaluate(() => [...document.querySelectorAll('#byop-screen-file-help .byop-table div')].map((row) => row.textContent.trim()));
-    if (table.length !== 4) note(`file table has ${table.length} rows, expected 4`);
-    const accept = await page.evaluate(() => document.getElementById('byop-rom')?.getAttribute('accept') || '');
-    if (!/\.zip/.test(accept)) note(`ROM file input does not accept .zip: ${accept}`);
-    if (ui.buttons.some((button) => /браузер|browser/i.test(button.text))) note('file-help offers browser play');
-    await shot(page, '07-file-help');
-
-    // Upload the ROM inside a .zip: the game must build and start.
-    await page.setInputFiles('#byop-rom', makeRomZip(ROM));
+    // The ADD GAME FILE button opens the file picker; the ROM inside a .zip
+    // builds and starts the game.
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 15000 }),
+      page.evaluate(() => document.getElementById('byop-add-rom').click()),
+    ]);
+    await chooser.setFiles(makeRomZip(ROM));
     await page.waitForFunction(() => window.__BYOP_READY__ === true || window.__BYOP_ERROR__, null, { timeout: TIMEOUT, polling: 500 });
     const result = await page.evaluate(() => ({ error: window.__BYOP_ERROR__ || null }));
     if (result.error) note(`zip upload failed: ${result.error}`);
