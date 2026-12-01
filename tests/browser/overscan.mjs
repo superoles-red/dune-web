@@ -90,15 +90,20 @@ try {
     const { width: w, height: h } = overlay;
     let data;
     try { data = ctx.getImageData(0, 0, w, h).data; } catch { return { visible: true, cols: [], rows: [], w, h, readError: true }; }
-    const isWhite = (i) => data[i] > 245 && data[i + 1] > 245 && data[i + 2] > 245 && data[i + 3] > 200;
+    // The map frame is a thin neutral-grey hairline (was white in the first cut;
+    // the user asked for grey). Accept mid-grey with equal R/G/B channels.
+    const isLine = (i) => {
+      const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+      return a > 200 && r > 110 && r < 225 && Math.abs(r - g) < 14 && Math.abs(g - b) < 14;
+    };
     const colCounts = new Uint32Array(w);
     const rowCounts = new Uint32Array(h);
     for (let y = 0; y < h; y += 3) {
       const row = y * w;
-      for (let x = 0; x < w; x += 1) if (isWhite((row + x) * 4)) colCounts[x] += 1;
+      for (let x = 0; x < w; x += 1) if (isLine((row + x) * 4)) colCounts[x] += 1;
     }
     for (let x = 0; x < w; x += 3) {
-      for (let y = 0; y < h; y += 1) if (isWhite((y * w + x) * 4)) rowCounts[y] += 1;
+      for (let y = 0; y < h; y += 1) if (isLine((y * w + x) * 4)) rowCounts[y] += 1;
     }
     const sampleRows = Math.ceil(h / 3) * 0.8;
     const sampleCols = Math.ceil(w / 3) * 0.8;
@@ -324,7 +329,9 @@ try {
   }
   await shot('07-zoom-out.png');
 
-  // 5. Pause round-trip still re-centres the camera from the native camera.
+  // 5. Pause round-trip must return to exactly the view the player left (the
+  //    old reference behaviour); it must NOT re-centre the camera on the base.
+  const beforePause = (await read()).camera;
   await page.evaluate(() => document.getElementById('native-menu').click());
   await page.waitForTimeout(1600);
   const pausedBorder = await page.evaluate(() => {
@@ -336,9 +343,10 @@ try {
   await page.waitForTimeout(2000);
   const resumed = await read();
   if (resumed.scene === 'map' && resumed.camera) {
-    if (Math.abs((resumed.camera.cameraX ?? 0) - (resumed.camera.nativeCameraX ?? 0)) > 2
-      || Math.abs((resumed.camera.cameraY ?? 0) - (resumed.camera.nativeCameraY ?? 0)) > 2) {
-      note(`pause round-trip did not re-centre the camera: ${JSON.stringify([resumed.camera.cameraX, resumed.camera.cameraY, resumed.camera.nativeCameraX, resumed.camera.nativeCameraY])}`);
+    if (!beforePause
+      || Math.abs((resumed.camera.cameraX ?? 0) - beforePause.cameraX) > 2
+      || Math.abs((resumed.camera.cameraY ?? 0) - beforePause.cameraY) > 2) {
+      note(`pause round-trip did not keep the player's view: before ${JSON.stringify([beforePause?.cameraX, beforePause?.cameraY])}, after ${JSON.stringify([resumed.camera.cameraX, resumed.camera.cameraY])}`);
     }
   } else {
     note(`pause round-trip did not return to the map: ${resumed.scene}`);

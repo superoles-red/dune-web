@@ -741,19 +741,33 @@ function installMapBorder(host) {
     const sy = overlay.height / bounds.height;
     const scaleX = camera.scale * sx;
     const scaleY = camera.scale * sy;
+    // One CSS pixel wide, neutral grey. Draw only the four sides of the
+    // rectangle, each clipped to its own span (xMin..xMax / yMin..yMax): at a
+    // corner the two sides meet and stop, instead of full-screen lines crossing
+    // and continuing past the corner ("нахлёст" outside the map perimeter).
     const thickness = Math.max(1, Math.ceil(Math.min(sx, sy)));
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#a0a0a0';
     const toX = (worldX) => (worldX - camera.left) * scaleX;
     const toY = (worldY) => (worldY - camera.top) * scaleY;
-    for (const worldX of [rect.xMin, rect.xMax]) {
-      const x = Math.round(toX(worldX));
-      if (x < -thickness || x > overlay.width + thickness) continue;
-      ctx.fillRect(x === overlay.width ? x - thickness : x, 0, thickness, overlay.height);
+    const xMin = toX(rect.xMin), xMax = toX(rect.xMax);
+    const yMin = toY(rect.yMin), yMax = toY(rect.yMax);
+    const verticalTop = Math.max(0, Math.round(Math.min(yMin, yMax)));
+    const verticalBottom = Math.min(overlay.height, Math.round(Math.max(yMin, yMax)));
+    if (verticalBottom > verticalTop) {
+      for (const x of [xMin, xMax]) {
+        const px = Math.round(x);
+        if (px < -thickness || px > overlay.width + thickness) continue;
+        ctx.fillRect(px === overlay.width ? px - thickness : px, verticalTop, thickness, verticalBottom - verticalTop);
+      }
     }
-    for (const worldY of [rect.yMin, rect.yMax]) {
-      const y = Math.round(toY(worldY));
-      if (y < -thickness || y > overlay.height + thickness) continue;
-      ctx.fillRect(0, y === overlay.height ? y - thickness : y, overlay.width, thickness);
+    const horizontalLeft = Math.max(0, Math.round(Math.min(xMin, xMax)));
+    const horizontalRight = Math.min(overlay.width, Math.round(Math.max(xMin, xMax)));
+    if (horizontalRight > horizontalLeft) {
+      for (const y of [yMin, yMax]) {
+        const py = Math.round(y);
+        if (py < -thickness || py > overlay.height + thickness) continue;
+        ctx.fillRect(horizontalLeft, py === overlay.height ? py - thickness : py, horizontalRight - horizontalLeft, thickness);
+      }
     }
   };
   const frame = () => { draw(); requestAnimationFrame(frame); };
@@ -1314,7 +1328,11 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // The audio-timeline audit (test-results/audit-audio3) measured 240-300 ms
       // of audible music cut on those switches before this guard.
       const curtainBlocking = !!(ui.curtain?.active && !ui.curtain?.revealing);
-      const nativeWork = !!(ui.pendingScreen || ui.building?.transitioning || ui.building?.holdFrame);
+      // Building enter/exit also carries ui.building.transitioning/holdFrame, but
+      // its native part is a short self-contained fade: boosting it only made the
+      // bridge duck the music right at the moment the player leaves the shop
+      // ("при выходе из здания провал"). Leave building transitions at 1x.
+      const nativeWork = !!ui.pendingScreen;
       const covered = nativeWork && (ui.busy || curtainBlocking || nativeWork);
       if (!covered && ui.curtain?.revealing) {
         // The fade is already uncovering the game: drop straight to real time
@@ -1367,6 +1385,13 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // native frame at a full 60 fps underneath makes those transitions stutter
     // on a phone. Menus only need a slow native backdrop; the map keeps 60 fps.
     let worldPresented = false;
+    // A camera reset is needed when a mission is (re)loaded, but NOT when the
+    // player simply returns from pause/options/building: the adapted camera is
+    // host-side and stays valid, and resetting it snapped the view back to the
+    // native camera near the base ("выходишь из паузы — кидает к базе"). Any
+    // mission-loading scene below marks the next world entry dirty.
+    let worldCameraDirty = true;
+    const MISSION_LOAD_SCENES = new Set(['boot', 'title', 'house', 'campaign', 'briefing', 'house_briefing']);
     const renderTimer = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host) return;
@@ -1384,6 +1409,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // "обычный обрезанный экран" regression) and shrank the flyover planes
       // instead of the full-screen adapted presentation the old build shows.
       const state = ui.state || {};
+      if (!worldPresented && MISSION_LOAD_SCENES.has(state.scene)) worldCameraDirty = true;
       const world = ui.view === 'native' && (!!state.battlePresentation || state.scene === 'map');
       if (world !== worldPresented) {
         worldPresented = world;
@@ -1391,8 +1417,10 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         // camera on every non-world -> world transition (its non-adapted draw
         // invalidated the camera). Path A draws no non-adapted frames, so ask
         // the runtime explicitly; otherwise the mission starts at the boot
-        // camera (0,0) and the map is off-screen.
-        if (world) {
+        // camera (0,0) and the map is off-screen. Only do it for a real mission
+        // load: pause/building/options round-trips must keep the player's view.
+        if (world && worldCameraDirty) {
+          worldCameraDirty = false;
           try { host.exports?.dune_web_reset_view_camera?.(); } catch { /* older runtime */ }
         }
       }

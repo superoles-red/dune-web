@@ -228,6 +228,9 @@ try {
   //    the worklet must not record underruns and the output must be open again
   //    (gain 1, turbo off) once the map is back.
   const audioBefore = mapState.audio;
+  // Remember the exact view the player leaves; returning from pause must not
+  // re-centre the camera on the base (old reference keeps the player's view).
+  const viewBeforePause = (await readState()).camera;
   await page.evaluate(() => document.getElementById('native-menu').click());
   const paused = await settle((state) => state.scene === 'pause', 8000, 'pause scene');
   if (paused.scene !== 'pause') note(`MENU did not open pause: scene=${paused.scene}`);
@@ -236,6 +239,12 @@ try {
   const resumed = await settle((state) => state.scene === 'map' && state.presentation === 'expanded', 10000, 'map after pause');
   if (resumed.scene !== 'map' || resumed.presentation !== 'expanded') {
     note(`return from pause is ${resumed.scene}/${resumed.presentation}, expected map/expanded`);
+  }
+  if (viewBeforePause && resumed.camera) {
+    if (Math.abs(resumed.camera.cameraX - viewBeforePause.cameraX) > 2
+      || Math.abs(resumed.camera.cameraY - viewBeforePause.cameraY) > 2) {
+      note(`return from pause moved the camera: before ${JSON.stringify([Math.round(viewBeforePause.cameraX), Math.round(viewBeforePause.cameraY)])}, after ${JSON.stringify([Math.round(resumed.camera.cameraX), Math.round(resumed.camera.cameraY)])}`);
+    }
   }
   if (!audioBefore) {
     note('audio bridge is not attached');
@@ -309,7 +318,7 @@ try {
   }
 
   if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
-  const report = { ok: problems.length === 0, problems, map: mapState, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors, audio: mapState.audio, frontSwitches: { homeHouses: frontHomeHouses, housesMissions: frontHousesMissions } };
+  const report = { ok: problems.length === 0, problems, map: mapState, viewBeforePause, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors, audio: mapState.audio, frontSwitches: { homeHouses: frontHomeHouses, housesMissions: frontHousesMissions } };
   fs.writeFileSync(path.join(OUT, 'phone.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ ok: report.ok, problems, screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith('.png')) }, null, 2));
   console.log(problems.length ? 'PHONE PRESENTATION FAILED' : 'PHONE PRESENTATION OK');
