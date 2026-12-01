@@ -94,6 +94,7 @@ button.native-button:focus-visible,button.building-cell:focus-visible{outline:2p
  .native-screen[data-view="native"][data-scene*="option"] .scene-shell,.native-screen[data-view="native"][data-scene="pause"] .scene-shell{grid-template-rows:32px minmax(0,1fr) auto}
  .native-screen[data-view="native"][data-scene*="option"] .scene-actions,.native-screen[data-view="native"][data-scene="pause"] .scene-actions{height:100%;max-height:none}
 }
+
 /* Catalogue views allocate room to their real targets, rather than letting a
  * large poster turn the nine mission choices into a narrow strip. */
 .native-screen[data-view="missions"] .scene-shell{grid-template-areas:"head" "hero" "actions" "footer";grid-template-columns:minmax(0,1fr);grid-template-rows:44px clamp(80px,22dvh,220px) minmax(0,1fr) auto}

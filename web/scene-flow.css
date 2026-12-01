@@ -164,3 +164,32 @@ html,body{height:var(--app-viewport-height);min-height:0}
 .native-screen[data-view="controls"] .scene-art{width:100%;height:auto;max-height:none;object-fit:contain;flex:none;margin-block:auto}
 .native-screen[data-view="controls"] .scene-footer{justify-content:space-between;background:transparent}
 @media(orientation:landscape) and (max-height:519px){.native-screen[data-view="controls"] .scene-shell{grid-template-rows:28px minmax(0,1fr) auto;gap:4px}}
+
+/* Compact OPTIONS/PAUSE on short screens. These two screens have a fixed set
+ * of rows (music/sound, languages/how-to-play, files, restart/main menu, back);
+ * on a short landscape phone (342-390 px tall) or a small portrait phone the
+ * pretty hero-art layout overflowed the viewport and BACK was painted over the
+ * RESTART/MAIN MENU row. Keep the hero art on portrait phones, drop it in short
+ * landscape, and cap every row so the whole menu always fits above the footer. */
+@media (max-height:800px) and (max-width:959px){
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-shell{grid-template-rows:40px clamp(72px,22dvh,180px) minmax(0,1fr) minmax(0,auto) 44px;gap:4px;padding-top:calc(4px + env(safe-area-inset-top,0px));padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ .native-screen[data-view="native"][data-scene="pause"][data-options-layout="true"] .scene-shell{grid-template-rows:52px clamp(72px,20dvh,180px) minmax(0,1fr) minmax(0,auto) 44px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:44px;gap:4px;height:auto;max-height:none;overflow:visible;align-content:start}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-actions>.native-button{height:44px;min-height:44px}
+ .native-screen[data-view="native"][data-options-layout="true"] .option-pair{height:44px;min-height:44px}
+ .native-screen[data-view="native"][data-options-layout="true"] .option-pair>.native-button{height:44px;min-height:44px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-footer{min-height:44px;padding:0 0 max(3px,env(safe-area-inset-bottom))}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-footer .native-button{height:44px;min-height:44px}
+}
+@media (orientation:landscape) and (max-height:519px) and (max-width:1024px){
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-shell{grid-template-rows:34px 0 minmax(0,1fr) minmax(0,auto) 40px;gap:4px}
+ .native-screen[data-view="native"][data-scene="pause"][data-options-layout="true"] .scene-shell{grid-template-rows:44px 0 minmax(0,1fr) minmax(0,auto) 40px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-hero,
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-message{display:none}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-actions{grid-auto-rows:40px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-actions>.native-button{height:40px;min-height:40px}
+ .native-screen[data-view="native"][data-options-layout="true"] .option-pair,
+ .native-screen[data-view="native"][data-options-layout="true"] .option-pair>.native-button{height:40px;min-height:40px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-footer{min-height:40px}
+ .native-screen[data-view="native"][data-options-layout="true"] .scene-footer .native-button{height:40px;min-height:40px}
+}

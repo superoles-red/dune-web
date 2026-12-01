@@ -88,6 +88,10 @@ supplies the ROM, and the Sega program is statically recompiled to WebAssembly i
   `EXIT`/`FIX`/`STOP` с сеткой производства из нативных ячеек (`building_ui_tap`), выход — `EXIT`.
 - **PWA/офлайн:** после первой сборки игру можно установить на телефон и запускать без сети;
   оболочка, рантайм, Pyodide и `game.wasm` (OPFS) кэшируются — [docs/PWA.md](docs/PWA.md).
+- **Проверено на телефонах и планшетах:** автоматическая матрица `tests/browser/device-matrix.mjs`
+  прогоняет игру на iPhone SE/13/15 Pro Max, Pixel 7, Galaxy S24/S9+, iPad mini/Pro 11 и Galaxy Tab S9
+  в портретной и альбомной ориентациях и проверяет вёрстку (нет переполнения, кнопки в экране, карта
+  CSS×DPR, мини-карта внутри). Галерея кадров: [docs/screenshots/devices](docs/screenshots/devices/README.md).
 - **UPDATE GAME:** кнопка на экране FILES & OFFLINE принудительно сверяет задеплоенную версию
   (свежий `index.html` с cache-bust), при новой версии чистит service-worker/кэши и перезагружается
   с `?v=<build>`, а если версия уже последняя — показывает «У ВАС УЖЕ ПОСЛЕДНЯЯ ВЕРСИЯ ИГРЫ» и не
