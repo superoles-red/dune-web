@@ -7,7 +7,7 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `09b36c0` (build `d0397ea3f544`, runtime `62ef6a3a…`).
+Последний проверенный деплой: `9d1f21b` (build `06a6ae9955e6`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
 возвращает звук и тот же вид карты), `tests/browser/overscan.mjs`
@@ -17,7 +17,7 @@
 не глушат музыку (min gain 1.0), на нативной заставке после options нет наших
 благодарностей, UPDATE GAME сообщает «последняя версия» без перезагрузки) и
 `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` → WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T130438Z-09b36c0` — **ACCEPTED**
+Приёмка на чистом дереве: run `20261201T132739Z-9d1f21b` — **ACCEPTED**
 (19 проверок + визуал 13/13, baseline bootstrap v3). Дополнительно на живом
 деплое прогнан `tests/browser/onboarding.mjs` (ONBOARD_URL): обязательный экран
 установки с пошаговой инструкцией, About, RU/EN, упрощённая карточка (название и
