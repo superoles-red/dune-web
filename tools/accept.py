@@ -143,6 +143,10 @@ def build_checks(args):
         env={"PHONE_PORT": "4615"}, artifacts=[("phone", "test-results/phone")],
         evidence=("phone.json", "map-01-fullscreen.png", "map-03-order.png",
                   "flyover-1.png", "movie-01-letterbox.png"))
+    add("browser-overscan", "Browser: mission-map overscan at every edge",
+        ["node", "tests/browser/overscan.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
+        env={"OVERSCAN_PORT": "4616"}, artifacts=[("overscan", "test-results/overscan")],
+        evidence=("overscan.json", "01-left.png", "02-right.png", "03-top.png", "04-bottom.png"))
 
     quick = {"no-game-data", "py-compile", "workspace", "saves", "input", "audio",
              "wasm-z80", "browser-screens", "browser-start"}

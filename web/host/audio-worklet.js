@@ -24,6 +24,7 @@ const RUNTIME_RATE = 48000;
 const RING_FRAMES = 32768; // 0.68 s at 48 kHz; absorbs browser timer jitter
 const PRIME_FRAMES = 4800; // 0.1 s before playback starts
 const REPORT_EVERY_FRAMES = 4800;
+const START_FADE_FRAMES = 480; // 10 ms fade-in: playback never starts mid-wave
 
 class DunePcmProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -41,6 +42,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
     this.sinceReport = 0;
     this.lastL = 0;
     this.lastR = 0;
+    this.startFade = 0;
     this.step = RUNTIME_RATE / sampleRate;
     this.port.onmessage = (event) => this.handle(event.data);
     this.port.postMessage({ type: 'ready', sampleRate, runtimeRate: RUNTIME_RATE });
@@ -51,6 +53,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
     this.phase = 0;
     this.primed = false;
     this.lastL = this.lastR = 0;
+    this.startFade = 0;
   }
 
   dropOldest(frames) {
@@ -133,6 +136,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
         return true;
       }
       this.primed = true;
+      this.startFade = 0;
     }
     let i = 0;
     for (; i < total; i += 1) {
@@ -145,8 +149,12 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       const t = this.phase;
       this.lastL = aL + (bL - aL) * t;
       this.lastR = aR + (bR - aR) * t;
-      left[i] = this.lastL;
-      right[i] = this.lastR;
+      // Short fade-in after the jitter buffer (re)primes: starting on an
+      // arbitrary waveform sample was an audible ~50 ms click at boot/reveal.
+      const gain = this.startFade < START_FADE_FRAMES ? (this.startFade / START_FADE_FRAMES) : 1;
+      if (this.startFade < START_FADE_FRAMES) this.startFade += 1;
+      left[i] = this.lastL * gain;
+      right[i] = this.lastR * gain;
       this.phase += this.step;
       while (this.phase >= 1) {
         this.phase -= 1;

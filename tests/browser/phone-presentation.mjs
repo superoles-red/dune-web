@@ -65,6 +65,16 @@ try {
       presentation: host?.presentation, canvas: { w: canvas.width, h: canvas.height, cssW: canvas.clientWidth, cssH: canvas.clientHeight },
       camera: host?.cameraDebug?.() || null,
       inner: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
+      audio: host?.audio ? {
+        enabled: host.audio.enabled,
+        contextState: host.audio.context?.state ?? null,
+        turbo: host.audio.turbo,
+        gain: host.audio.gainLevel,
+        underruns: host.audio.workletStats?.underruns ?? null,
+        overflow: host.audio.workletStats?.overflow ?? null,
+        rms: host.audio.stats?.().rms ?? null,
+      } : null,
+      timeScale: host?.timeScale ?? null,
     };
   });
   const shot = (name) => page.screenshot({ path: path.join(OUT, name) });
@@ -188,6 +198,11 @@ try {
   }
 
   // 4. MENU -> pause -> BACK keeps the reference route and the map full-screen.
+  //    Audio must not hiccup on the transition: the transition fast-forward
+  //    (timeScale > 1) ducks the device, drains the ring and fades back in, so
+  //    the worklet must not record underruns and the output must be open again
+  //    (gain 1, turbo off) once the map is back.
+  const audioBefore = mapState.audio;
   await page.evaluate(() => document.getElementById('native-menu').click());
   const paused = await settle((state) => state.scene === 'pause', 8000, 'pause scene');
   if (paused.scene !== 'pause') note(`MENU did not open pause: scene=${paused.scene}`);
@@ -196,6 +211,22 @@ try {
   const resumed = await settle((state) => state.scene === 'map' && state.presentation === 'expanded', 10000, 'map after pause');
   if (resumed.scene !== 'map' || resumed.presentation !== 'expanded') {
     note(`return from pause is ${resumed.scene}/${resumed.presentation}, expected map/expanded`);
+  }
+  if (!audioBefore) {
+    note('audio bridge is not attached');
+  } else {
+    if (audioBefore.enabled !== true || audioBefore.contextState !== 'running') note(`audio not running before pause: ${JSON.stringify(audioBefore)}`);
+    // The bridge fades back in only after the worklet has re-primed; give the
+    // 320 ms fallback + 100 ms ramp time before judging the recovered state.
+    await page.waitForTimeout(900);
+    const audioAfter = (await readState()).audio;
+    if (!audioAfter || audioAfter.enabled !== true) note('audio bridge disappeared after pause');
+    if (audioAfter?.turbo) note('audio stayed in turbo/muted after returning to the map');
+    if (audioAfter && audioAfter.gain != null && audioAfter.gain < 0.95) note(`audio output gain did not recover after pause: ${audioAfter.gain}`);
+    if (audioBefore.underruns != null && audioAfter?.underruns != null && audioAfter.underruns > audioBefore.underruns) {
+      note(`audio underruns during pause round-trip: ${audioBefore.underruns} -> ${audioAfter.underruns}`);
+    }
+    if (audioAfter?.rms != null && !(audioAfter.rms > 50)) note(`no music after the pause round-trip: rms=${audioAfter.rms}`);
   }
 
   // 5. Controlled victory: raise the same quorum fields the offline capture
@@ -253,7 +284,7 @@ try {
   }
 
   if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
-  const report = { ok: problems.length === 0, problems, map: mapState, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors };
+  const report = { ok: problems.length === 0, problems, map: mapState, pan: { before: beforePan, after: afterPan }, cheat, flyover, movie, errors, audio: mapState.audio };
   fs.writeFileSync(path.join(OUT, 'phone.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ ok: report.ok, problems, screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith('.png')) }, null, 2));
   console.log(problems.length ? 'PHONE PRESENTATION FAILED' : 'PHONE PRESENTATION OK');

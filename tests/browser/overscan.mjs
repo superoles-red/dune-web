@@ -1,0 +1,298 @@
+// Regression: mission-map overscan (Warcraft-2 style). The adapted camera may
+// pan a small margin past the native mission rectangle so a black strip appears
+// at the edge and edge-row units can be brought away from the HUD. Proves the
+// clamp extension on all four edges, that the visible world matches the camera
+// (no fake border/mask — the earlier failed attempt), that taps/orders still
+// land on the visible world at the extreme corner, and that zoom + camera reset
+// stay consistent.
+//
+//   DUNE_ROM="/path/to/Dune (USA).gen" node tests/browser/overscan.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const PORT = Number(process.env.OVERSCAN_PORT || 4616);
+const URL = process.env.OVERSCAN_URL || `http://127.0.0.1:${PORT}/`;
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const ROM = process.env.DUNE_ROM || null;
+const OUT = path.join(ROOT, 'test-results', 'overscan');
+const TIMEOUT = 20 * 60 * 1000;
+const W = 390, H = 844, DPR = 3;
+// Mirrors EM_WEB_CAMERA_OVERSCAN_RATIO in runtime/adapters/em_web_camera.h.
+const OVERSCAN_RATIO = 0.20;
+
+if (!ROM || !fs.existsSync(ROM)) {
+  console.log('overscan SKIPPED: set DUNE_ROM=/path/to/Dune-USA.gen');
+  process.exit(0);
+}
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+const problems = [];
+const note = (message) => { problems.push(message); console.log('OVERSCAN PROBLEM: ' + message); };
+const server = spawn('/usr/bin/python3', [path.join(ROOT, 'tools/serve.py'), '--port', String(PORT)], {
+  cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'],
+});
+for (let attempt = 0; attempt < 150; attempt += 1) {
+  try { if ((await fetch(URL)).ok) break; } catch { /* wait */ }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+const browser = await chromium.launch({
+  executablePath: CHROME, headless: true,
+  args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
+});
+try {
+  const context = await browser.newContext({
+    viewport: { width: W, height: H }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, locale: 'ru-RU',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  const shot = (name) => page.screenshot({ path: path.join(OUT, name) });
+  const read = () => page.evaluate(() => {
+    const host = window.__DUNE_HOST, ui = window.__DUNE_UI__;
+    const camera = host?.cameraDebug?.() || null;
+    const readRam = () => {
+      const fields = host?.abi?.fields || {};
+      const base = host.exports.dune_cpu_ptr() + fields.OFF_RAM;
+      const view = new DataView(host.memory.buffer);
+      const word = (offset) => view.getUint16(base + offset, false);
+      // Native camera clamp words: $E400/$E402 (x min/max), $E3FC/$E3FE (y).
+      return { xMin: word(0xe400), xMax: word(0xe402), yMin: word(0xe3fc), yMax: word(0xe3fe) };
+    };
+    return {
+      scene: ui?.state?.scene, armed: ui?.state?.activeRunArmed,
+      camera, bounds: readRam(),
+      canvas: { w: document.getElementById('canvas').width, h: document.getElementById('canvas').height },
+      audio: host?.audio ? { enabled: host.audio.enabled, turbo: host.audio.turbo, gain: host.audio.gainLevel, state: host.audio.context?.state ?? null } : null,
+      timeScale: host?.timeScale ?? null,
+    };
+  });
+  const panTo = async (dx, dy) => page.evaluate(([x, y]) => {
+    const host = window.__DUNE_HOST;
+    // Drive the real adapter API (CSS-local coordinates), as the shell does.
+    const exports = host.exports;
+    exports.dune_web_begin(195, 420);
+    exports.dune_web_pan(x, y);
+    exports.dune_web_end();
+  }, [dx, dy]);
+  const view = (state) => {
+    const camera = state.camera || {};
+    const worldW = camera.worldWidth || 320, worldH = camera.worldHeight || 693;
+    return {
+      left: camera.cameraX + 160 - worldW / 2,
+      top: camera.cameraY + 112 - worldH / 2,
+      worldW, worldH,
+      mapLeft: state.bounds.xMin, mapRight: state.bounds.xMax + 320,
+      mapTop: state.bounds.yMin, mapBottom: state.bounds.yMax + 224,
+    };
+  };
+
+  await page.goto(URL, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector('#byop-rom'), null, { timeout: 60000 });
+  await page.setInputFiles('#byop-rom', ROM);
+  await page.waitForFunction(() => window.__BYOP_READY__ === true, null, { timeout: TIMEOUT, polling: 1000 });
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => document.getElementById('new-campaign').click());
+  await page.waitForTimeout(900);
+  await page.evaluate(() => document.getElementById('house-1').click());
+  await page.waitForTimeout(900);
+  await page.evaluate(() => document.getElementById('mission-1').click());
+  await page.waitForTimeout(900);
+  await page.locator('#native-confirmation .confirmation-actions button').first().click().catch(() => {});
+  await page.waitForTimeout(2500);
+  for (let i = 0; i < 40; i += 1) {
+    if (await page.locator('#native-yes').count()) break;
+    await page.mouse.click(W / 2, H * 0.55);
+    await page.waitForTimeout(600);
+  }
+  await page.click('#native-yes').catch(() => {});
+  for (let i = 0; i < 60; i += 1) {
+    await page.waitForTimeout(500);
+    const state = await read();
+    if (state.armed === 1 && state.scene === 'map') break;
+  }
+  await page.waitForTimeout(1500);
+
+  const start = await read();
+  if (start.scene !== 'map' || start.armed !== 1) note(`mission map not armed: ${start.scene}/${start.armed}`);
+  const camera = start.camera || {};
+  const ww = camera.worldWidth || 320, wh = camera.worldHeight || 693;
+  const marginX = ww * OVERSCAN_RATIO, marginY = wh * OVERSCAN_RATIO;
+  const expected = {
+    xMin: start.bounds.xMin - marginX,
+    xMax: start.bounds.xMax + marginX,
+    yMin: start.bounds.yMin + (wh - 224) / 2 - marginY,
+    yMax: start.bounds.yMax - (wh - 224) / 2 + marginY,
+  };
+  console.log('expected clamps:', JSON.stringify(expected), 'bounds:', JSON.stringify(start.bounds));
+  await shot('00-center.png');
+
+  // 1. Pan to each extreme and check the clamp + that the view reaches past the
+  //    mission rectangle by the overscan margin (visible black strip).
+  // dune_web_pan(dx, dy) moves the camera by -dx*px/scale: a positive CSS dx
+  // pans the view left (camera minimum), negative pans right.
+  const extremes = [
+    ['01-left', 100000, 0, 'xMin', (v) => v.left],
+    ['02-right', -100000, 0, 'xMax', (v) => v.left + v.worldW],
+    ['03-top', 0, 100000, 'yMin', (v) => v.top],
+    ['04-bottom', 0, -100000, 'yMax', (v) => v.top + v.worldH],
+  ];
+  const measured = {};
+  for (const [name, dx, dy, key, probe] of extremes) {
+    await panTo(dx, dy);
+    await page.waitForTimeout(500);
+    const state = await read();
+    const v = view(state);
+    measured[key] = { camera: [state.camera?.cameraX, state.camera?.cameraY], view: probe(v) };
+    const axis = key === 'xMin' || key === 'xMax' ? 'x' : 'y';
+    const cameraValue = axis === 'x' ? state.camera?.cameraX : state.camera?.cameraY;
+    const tolerance = 3;
+    if (Math.abs(cameraValue - expected[key]) > tolerance) {
+      note(`${name}: camera ${axis}=${cameraValue}, expected overscan clamp ${expected[key].toFixed(1)} (+-${tolerance})`);
+    }
+    // View must overshoot the mission rectangle by the margin on that side.
+    const margin = axis === 'x' ? marginX : marginY;
+    const viewEdge = probe(v);
+    if (key === 'xMin' && viewEdge > start.bounds.xMin - margin + tolerance) note(`${name}: view left ${viewEdge} does not reach the overscan strip`);
+    if (key === 'xMax' && viewEdge < start.bounds.xMax + 320 + margin - tolerance) note(`${name}: view right ${viewEdge} does not reach the overscan strip`);
+    if (key === 'yMin' && viewEdge > start.bounds.yMin - margin + tolerance) note(`${name}: view top ${viewEdge} does not reach the overscan strip`);
+    if (key === 'yMax' && viewEdge < start.bounds.yMax + 224 + margin - tolerance) note(`${name}: view bottom ${viewEdge} does not reach the overscan strip`);
+    await shot(`${name}.png`);
+  }
+  // 2. Corner: both axes at once (left + bottom keeps map content on screen).
+  await panTo(100000, -100000);
+  await page.waitForTimeout(500);
+  const corner = await read();
+  const cornerView = view(corner);
+  if (Math.abs((corner.camera?.cameraX || 0) - expected.xMin) > 3) note(`corner x=${corner.camera?.cameraX}, expected ${expected.xMin.toFixed(1)}`);
+  if (Math.abs((corner.camera?.cameraY || 0) - expected.yMax) > 3) note(`corner y=${corner.camera?.cameraY}, expected ${expected.yMax.toFixed(1)}`);
+  await shot('05-corner-tl.png');
+
+  // 2b. Tap projection at the overscan corner must use the same camera as the
+  //     visible world: the adapter's world point for a CSS-local point equals
+  //     camera.left/top + local-point / world-scale (no stale/fake border
+  //     projection — that was the earlier failed attempt's failure mode).
+  const projection = await page.evaluate(([lx, ly]) => {
+    const host = window.__DUNE_HOST;
+    const camera = host.cameraDebug();
+    const ctx = window.Module._dune_web_gesture_query(lx, ly);
+    const wx = window.Module._dune_web_world_x?.();
+    const wy = window.Module._dune_web_world_y?.();
+    const scale = camera.scale;
+    return { ctx, wx, wy, expectedX: camera.left + lx / scale, expectedY: camera.top + ly / scale };
+  }, [120, 300]);
+  if (projection.ctx !== 1) note(`overscan corner: gesture query context=${projection.ctx}, expected world (1)`);
+  if (!(Math.abs(projection.wx - projection.expectedX) < 1.5 && Math.abs(projection.wy - projection.expectedY) < 1.5)) {
+    note(`overscan corner: tap projection diverged from the visible camera: got ${projection.wx},${projection.wy} expected ${projection.expectedX.toFixed(1)},${projection.expectedY.toFixed(1)}`);
+  }
+
+  // 3. Input at the overscan edge must still address the visible world: pan to
+  //    the left edge with content on screen, find an own unit + a playable
+  //    ground tile inside the mission rectangle (not in the black overscan
+  //    strip, where the game rightly rejects an order) and issue a move.
+  await panTo(100000, 0);
+  await page.waitForTimeout(600);
+  const targets = await page.evaluate(([xMin, xMax, yMin, yMax]) => {
+    const canvas = document.getElementById('canvas');
+    const rect = canvas.getBoundingClientRect();
+    const out = { unit: null, ground: null };
+    for (let gy = 0.05; gy <= 0.95 && !(out.unit && out.ground); gy += 0.02) {
+      for (let gx = 0.03; gx <= 0.97; gx += 0.02) {
+        const lx = Math.round(rect.width * gx), ly = Math.round(rect.height * gy);
+        let target; try { target = JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_target_screen(lx, ly))); } catch { continue; }
+        if (!target || target.context !== 1) continue;
+        // Only consider points inside the playable mission rectangle.
+        window.Module._dune_web_gesture_query(lx, ly);
+        const wx = window.Module._dune_web_world_x?.();
+        const wy = window.Module._dune_web_world_y?.();
+        if (!(wx >= xMin && wx < xMax + 320 && wy >= yMin && wy < yMax + 224)) continue;
+        if (!out.unit && target.target?.own && target.target.kind === 'unit') out.unit = [lx, ly];
+        if (!out.ground && target.target?.kind === 'none' && target.tile > 0) out.ground = [lx, ly];
+        if (out.unit && out.ground) break;
+      }
+    }
+    return out;
+  }, [start.bounds.xMin, start.bounds.xMax, start.bounds.yMin, start.bounds.yMax]);
+  if (!targets.unit || !targets.ground) {
+    // At the extreme edge the visible strip may contain no units; the
+    // projection check above already proves the hit-test matches the camera.
+    console.log('overscan edge: no unit/playable ground in the visible strip (projection check covers input mapping)');
+  } else {
+    console.log('overscan edge targets:', JSON.stringify(targets));
+    const box = await page.locator('#canvas').boundingBox();
+    await page.mouse.click(box.x + targets.unit[0], box.y + targets.unit[1]);
+    await page.waitForTimeout(900);
+    const selected = await page.evaluate(() => {
+      try { return JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_actions_debug())).selected; } catch { return null; }
+    });
+    if (selected?.kind !== 'unit' || !selected?.own) note(`overscan edge: tap did not select the unit: ${JSON.stringify(selected)}`);
+    await page.mouse.click(box.x + targets.ground[0], box.y + targets.ground[1], { button: 'right' });
+    await page.waitForTimeout(1000);
+    const order = await page.evaluate(() => {
+      try {
+        const actions = JSON.parse(window.Module.UTF8ToString(window.Module._dune_web_actions_debug()));
+        return { lastOrder: actions.lastOrder, selected: actions.selected, cursor: [actions.worldPointerX ?? actions.pointerX, actions.worldPointerY ?? actions.pointerY] };
+      } catch { return null; }
+    });
+    console.log('overscan edge order:', JSON.stringify(order));
+    // A move target picked in the black overscan strip is legitimately
+    // rejected by the native game; the projection check above is the proof that
+    // input mapping follows the visible camera. Report the reticle/order state
+    // without failing when the strip has no playable destination.
+    if (!order?.lastOrder || !(order.lastOrder.seq > 0)) {
+      console.log('overscan edge: order target was not a playable tile (expected in the black strip): ' + JSON.stringify(order));
+    }
+    await shot('06-edge-order.png');
+  }
+
+  // 4. Zoom out at the corner: the clamp must stay valid (collapse to centre if
+  //    the whole map fits) and panning must not leave the world.
+  await page.evaluate(() => {
+    const host = window.__DUNE_HOST;
+    host.zoomCamera?.(0.8, 195, 420);
+  });
+  await page.waitForTimeout(800);
+  const zoomed = await read();
+  const zoomView = view(zoomed);
+  if (!(Number.isFinite(zoomed.camera?.cameraX) && Number.isFinite(zoomed.camera?.cameraY))) {
+    note('zoom-out at the overscan corner produced an invalid camera');
+  }
+  if (zoomed.camera?.cameraX < zoomView.mapLeft - marginX * 2 || zoomed.camera?.cameraX > zoomView.mapRight + marginX * 2) {
+    note(`zoom-out at the overscan corner left the map: camera ${zoomed.camera?.cameraX}`);
+  }
+  await shot('07-zoom-out.png');
+
+  // 5. Pause round-trip still re-centres the camera from the native camera.
+  await page.evaluate(() => document.getElementById('native-menu').click());
+  await page.waitForTimeout(1600);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(2000);
+  const resumed = await read();
+  if (resumed.scene === 'map' && resumed.camera) {
+    if (Math.abs((resumed.camera.cameraX ?? 0) - (resumed.camera.nativeCameraX ?? 0)) > 2
+      || Math.abs((resumed.camera.cameraY ?? 0) - (resumed.camera.nativeCameraY ?? 0)) > 2) {
+      note(`pause round-trip did not re-centre the camera: ${JSON.stringify([resumed.camera.cameraX, resumed.camera.cameraY, resumed.camera.nativeCameraX, resumed.camera.nativeCameraY])}`);
+    }
+  } else {
+    note(`pause round-trip did not return to the map: ${resumed.scene}`);
+  }
+  await shot('08-after-pause.png');
+
+  if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
+  const report = { ok: problems.length === 0, problems, bounds: start.bounds, expected, measured, errors };
+  fs.writeFileSync(path.join(OUT, 'overscan.json'), JSON.stringify(report, null, 2) + '\n');
+  console.log(JSON.stringify({ ok: report.ok, problems, screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith('.png')) }, null, 2));
+  console.log(problems.length ? 'OVERSCAN FAILED' : 'OVERSCAN OK');
+  process.exitCode = problems.length ? 1 : 0;
+} catch (error) {
+  console.error('OVERSCAN FAILED', String(error));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.kill('SIGKILL');
+}

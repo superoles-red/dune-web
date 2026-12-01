@@ -554,7 +554,14 @@ export class DuneHost {
   }
 
   /** App-driven emulation speed multiplier for UI transition fades only. */
-  setTimeScale(scale) { this.timeScale = Math.max(1, Math.min(8, Number(scale) || 1)); }
+  setTimeScale(scale) {
+    this.timeScale = Math.max(1, Math.min(8, Number(scale) || 1));
+    // Emulated audio is synthesized at the emulated clock, so during a covered
+    // fast-forward (>1x) the PCM outruns the device. The bridge ducks output
+    // and drains the ring while turbo is on, then fades back in after the
+    // transition, so the screen transitions stay fast without audio hiccups.
+    try { this.audio?.setTurbo?.(this.timeScale > 1.0001); } catch { /* audio optional */ }
+  }
 
   start({ maxCatchUpSeconds = 0.1 } = {}) {
     if (this.running) return;

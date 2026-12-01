@@ -31,13 +31,25 @@ static double em_camera_anchor_shift(double drawable_anchor,double old_left,doub
                                      double next_left,double next_scale) {
     return old_left+drawable_anchor/old_scale-next_left-drawable_anchor/next_scale;
 }
-/* Native bounds are for a 320x224 viewport; keep the expanded presentation
-   inside that same mission rectangle. When the view is larger, centre it. */
+/* Map overscan (Warcraft-2 style). The native camera bounds describe the
+   playable mission rectangle; the adapted camera may pan a little past it so a
+   black strip appears at the map edge and units in the edge row can be brought
+   away from the HUD/screen edge. The margin is a fraction of the visible world
+   raster, so it keeps the same on-screen size at every zoom. Presentation only:
+   the native camera, simulation bounds, map data and tap projection stay
+   untouched (all of them use this same host layout through em_camera_publish).
+
+   half = how far the expanded view origin sits before the native origin; with
+   zero margin the view edge is flush with the mission rectangle edge. The
+   margin is applied symmetrically on both sides (the old asymmetric formula let
+   the map leave the screen on one side while stopping flush on the other). */
+#define EM_WEB_CAMERA_OVERSCAN_RATIO 0.20
 static void em_camera_bounds(double native_min,double native_max,int native_size,
                               int world_size,double *low,double *high) {
-    int half=world_size/2;
-    *low=native_min+half-native_size/2;
-    *high=native_max+native_size/2-(world_size-half);
+    const double half=((double)world_size-(double)native_size)*0.5;
+    const double overscan=(double)world_size*EM_WEB_CAMERA_OVERSCAN_RATIO;
+    *low=native_min+half-overscan;
+    *high=native_max-half+overscan;
     if(*low>*high)*low=*high=(*low+*high)*0.5;
 }
 

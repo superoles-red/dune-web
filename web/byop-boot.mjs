@@ -273,7 +273,11 @@ let bootStartedAt = performance.now();
  * leave us with a suspended context after the long in-browser build. */
 let prewarmedAudioContext = null;
 function prewarmAudioContext() {
-  if (prewarmedAudioContext) { try { prewarmedAudioContext.resume?.()?.catch?.(() => {}); } catch { /* ignore */ } return prewarmedAudioContext; }
+  if (prewarmedAudioContext && prewarmedAudioContext.state !== 'closed') {
+    try { prewarmedAudioContext.resume?.()?.catch?.(() => {}); } catch { /* ignore */ }
+    return prewarmedAudioContext;
+  }
+  prewarmedAudioContext = null;
   try {
     const Factory = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!Factory) return null;
@@ -906,6 +910,14 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     if (!saved && gameBytes && gameBytes.length > 1024) idbPut(`core-${state.romSha}`, gameBytes);
 
     const host = await bootHost(romBytes, gameBytes);
+    // Reuse the AudioContext that the first real gesture unlocked (the ROM
+    // pick happens before the long in-browser build). A context created after
+    // the build, outside the activation window, stays suspended on Safari/iOS
+    // until the next tap — which sounded like "the game connects audio after a
+    // few seconds". The same unlocked context is handed to the audio bridge.
+    try {
+      host.audio.audioContextFactory = () => prewarmAudioContext();
+    } catch { /* audio is optional */ }
     setStatus('boot', 'Запускаем оригинальную игру…');
     // Reference startup: live native intro + music, no silent fast-forward.
     // The frontend main-menu fixture is captured from the live menu when the
@@ -1192,7 +1204,6 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // game itself; run emulation a bit faster only while a legacy transition is
     // actually covering/awaiting a native scene, then return to real time.
     let turboScale = 1;
-    let turboWasFast = false;
     const transitionTurbo = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host.setTimeScale) return;
@@ -1204,9 +1215,11 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (!covered && ui.curtain?.revealing) {
         // The fade is already uncovering the game: drop straight to real time
         // so the player never sees units move at turbo speed after a resume.
+        // The audio bridge flushes and fades back in on setTimeScale(1) itself
+        // (audio.setTurbo(false)); an extra flush here would cut the stream a
+        // second time and double the re-prime silence.
         turboScale = 1;
         host.setTimeScale(1);
-        if (turboWasFast) { turboWasFast = false; try { host.audio?.flush?.(); } catch { /* audio optional */ } }
         return;
       }
       // If the player opens a menu during the still-playing native intro, the
@@ -1220,12 +1233,6 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       turboScale += (target - turboScale) * step;
       if (Math.abs(target - turboScale) < 0.03) turboScale = target;
       host.setTimeScale(turboScale);
-      if (turboWasFast && turboScale === 1) {
-        turboWasFast = false;
-        try { host.audio?.flush?.(); } catch { /* audio optional */ }
-      } else if (turboScale > 1) {
-        turboWasFast = true;
-      }
     }, 50);
     window.addEventListener('beforeunload', () => clearInterval(transitionTurbo));
     // Never leave the black transition curtain covering a stuck native route

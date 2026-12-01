@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "game": "Dune — The Battle for Arrakis (USA)",
+  "game": "Dune \u2014 The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "runtime_file": "dune-runtime-v2.c",
   "runtime_sha256": "60933079dd72a9ca0919a1e541a5709fe59ea81f3a63e94ab3109298cdd870d3",
@@ -43,7 +43,7 @@
     "dir": "adapters",
     "manifest": "adapters/manifest.json",
     "count": 20,
-    "bytes": 224916,
+    "bytes": 225761,
     "files": [
       {
         "name": "em_web_audio_levels.h",
@@ -62,8 +62,8 @@
       },
       {
         "name": "em_web_camera.h",
-        "bytes": 15006,
-        "sha256": "137d6f2a272c99e0a35e7faf294a041337096eaafd972bcc057753f10e6cedf0"
+        "bytes": 15851,
+        "sha256": "b9bc6ba27354cdd22b940078cb64c8acf716a009cb4454cbf9f9f13dd8baea54"
       },
       {
         "name": "em_web_campaign.h",

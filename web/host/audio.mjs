@@ -67,7 +67,17 @@ export class DuneAudio {
     this.audioContextFactory = audioContextFactory;
     this.context = null;
     this.node = null;
+    this.outputGain = null;
     this.scratchPointer = 0;
+    // Fast-forwarded transitions (host.timeScale > 1) synthesize PCM faster
+    // than the device plays it. Posting that stream caused the audible
+    // "hiccup": the worklet ring overshot, whole blocks were dropped, and the
+    // flush on turbo exit cut the queued music. While turbo is on the output is
+    // ducked, the runtime ring is drained without posting, and playback fades
+    // back in after the worklet re-primes.
+    this.turbo = false;
+    this.gainLevel = 1;
+    this.unmuteTimer = 0;
     this.pumpTimer = 0;
     this.moduleLoaded = false;
     this.enabled = false;
@@ -138,6 +148,14 @@ export class DuneAudio {
     } catch (error) {
       throw new AudioUnavailableError(`cannot create AudioContext: ${error.message}`);
     }
+    // A page may hand over a context that was unlocked inside the very first
+    // user gesture (before a long in-browser build). On Safari/iOS a context
+    // created later, outside the activation window, stays suspended until the
+    // next tap — that was the "sound hooks up only after a few seconds" delay.
+    // Reuse the gesture-unlocked context whenever it is still usable.
+    if (!context || typeof context.audioWorklet?.addModule !== 'function') {
+      throw new AudioUnavailableError('AudioContext is not usable');
+    }
     this.context = context;
     if (typeof context.resume === 'function' && context.state !== 'running') {
       try {
@@ -165,7 +183,18 @@ export class DuneAudio {
       outputChannelCount: [2],
     });
     this.node.port.onmessage = (event) => this.#onWorkletMessage(event.data);
-    this.node.connect(context.destination);
+    // A dedicated output gain lets the host duck/restore the device output
+    // around fast-forwarded transitions without touching the worklet ring.
+    try {
+      this.outputGain = context.createGain();
+      this.outputGain.gain.value = this.gainLevel;
+      this.node.connect(this.outputGain);
+      this.outputGain.connect(context.destination);
+    } catch (error) {
+      this.outputGain = null;
+      this.node.connect(context.destination);
+      this.#note(`output gain unavailable: ${error.message}`);
+    }
 
     const exports = this.host.exports;
     if (typeof exports.malloc === 'function') {
@@ -182,6 +211,11 @@ export class DuneAudio {
       throw new AudioUnavailableError('dune_rt_set_audio_mode(AUDIO_ON) failed');
     }
     this.enabled = true;
+    // The host may already be fast-forwarding a covered transition; stay muted
+    // until it returns to real time. Otherwise make sure the output is open:
+    // a turbo that ran before the context existed must not leave it ducked.
+    if (this.turbo) this.#applyGain(0, 0);
+    else if (this.gainLevel < 1) this.#applyGain(1, 0.10);
     this.#startPumpTimer();
     this.metrics = createMetrics();
     this.#note(`audio ON (${AUDIO_RATE} Hz, ${this.chunkFrames}-frame packets)`);
@@ -218,6 +252,13 @@ export class DuneAudio {
       try { this.node.disconnect(); } catch { /* already disconnected */ }
       this.node = null;
     }
+    if (this.outputGain) {
+      try { this.outputGain.disconnect(); } catch { /* already disconnected */ }
+      this.outputGain = null;
+    }
+    this.#cancelUnmute();
+    this.turbo = false;
+    this.gainLevel = 1;
     if (this.context) {
       try { await this.context.close(); } catch { /* already closed */ }
       this.context = null;
@@ -272,6 +313,9 @@ export class DuneAudio {
   /** Drain up to ``maxChunks`` packets and post them to the worklet. */
   pump({ maxChunks = 2 } = {}) {
     if (!this.enabled || !this.node) return 0;
+    // Fast-forwarded transitions: keep the native ring empty and the device
+    // silent instead of posting an out-of-sync, block-dropping stream.
+    if (this.turbo) return this.#discardProduced();
     // Never outrun the device clock: keep a small jitter buffer (~150 ms). When
     // the queue is high, wait for the worklet to consume instead of posting
     // more bursts, which used to fill the ring and cycle through audible drops.
@@ -318,7 +362,101 @@ export class DuneAudio {
     return framesPosted;
   }
 
-  flush() {
+  /* --------------------------------------------------------- presentation -- */
+
+  /** Ramp the device output gain; no-op when the graph has no gain node. */
+  #applyGain(level, seconds) {
+    this.gainLevel = level;
+    const gain = this.outputGain?.gain;
+    if (!gain || !this.context) return;
+    try {
+      const now = this.context.currentTime;
+      if (seconds > 0) {
+        // Exponential approach: click-free, and safe when a previous ramp is
+        // still in flight (cancelAndHoldAtTime is not on old Safari).
+        if (typeof gain.cancelScheduledValues === 'function') gain.cancelScheduledValues(now);
+        gain.setTargetAtTime(level, now, seconds / 3);
+      } else {
+        if (typeof gain.cancelScheduledValues === 'function') gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+      }
+    } catch { /* device graph went away */ }
+  }
+
+  #cancelUnmute() {
+    if (this.unmuteTimer) { clearTimeout(this.unmuteTimer); this.unmuteTimer = 0; }
+  }
+
+  /**
+   * Fade back in once the worklet has re-primed its ring after a flush/turbo.
+   * Frames are counted by the worklet's own 'stats' messages; the timeout is a
+   * fallback for devices that report seldom.
+   */
+  #scheduleUnmute() {
+    if (!this.enabled || this.turbo) return;
+    this.#cancelUnmute();
+    const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const PRIME_FRAMES = 4800; // mirrors PRIME_FRAMES in audio-worklet.js
+    const tick = () => {
+      if (!this.enabled || this.turbo) { this.unmuteTimer = 0; return; }
+      const queued = this.workletStats.queued || 0;
+      const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started;
+      if (queued >= PRIME_FRAMES || elapsed >= 320) {
+        this.unmuteTimer = 0;
+        this.#applyGain(1, 0.10);
+        return;
+      }
+      this.unmuteTimer = setTimeout(tick, 30);
+    };
+    this.unmuteTimer = setTimeout(tick, 40);
+  }
+
+  /**
+   * Host fast-forward state (transitions run at timeScale > 1 behind the black
+   * fade). While on: duck the device output and stop posting PCM so the
+   * sped-up stream is never heard and the worklet ring cannot overflow. On
+   * exit: flush whatever was produced, then fade in once the ring re-primes.
+   */
+  setTurbo(enabled) {
+    const on = !!enabled;
+    if (on === this.turbo) return;
+    this.turbo = on;
+    if (!this.enabled) return;
+    if (on) {
+      this.#cancelUnmute();
+      this.#applyGain(0, 0.03);
+      // Drop the ring once the duck ramp has covered the cut: an empty,
+      // unprimed worklet then idles silently instead of counting underruns
+      // while the host discards the fast-forwarded PCM.
+      setTimeout(() => {
+        if (!this.turbo || !this.enabled) return;
+        this.flush({ smooth: false });
+        this.#applyGain(0, 0);
+      }, 80);
+    } else {
+      this.flush({ smooth: false });
+      this.#applyGain(0, 0);
+      this.#scheduleUnmute();
+    }
+  }
+
+  /** Drop PCM produced while fast-forwarding without posting it to the device. */
+  #discardProduced(maxChunks = 16) {
+    const exports = this.host?.exports;
+    if (!exports || typeof exports.dune_rt_audio_pop !== 'function') return 0;
+    let drained = 0;
+    for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+      const available = exports.dune_rt_audio_available();
+      if (!available) break;
+      const want = Math.min(available, this.chunkFrames);
+      const count = exports.dune_rt_audio_pop(this.scratchPointer, want);
+      if (!count) break;
+      drained += count;
+    }
+    return drained;
+  }
+
+  flush({ smooth = true } = {}) {
     if (this.node) this.node.port.postMessage({ type: 'flush' });
     // The worklet resets its ring on 'flush', but the host's cached queue depth
     // only changes when the next 'stats' message arrives. Keeping the old value
@@ -328,6 +466,13 @@ export class DuneAudio {
     const exports = this.host?.exports;
     if (exports && typeof exports.dune_rt_audio_reset === 'function') {
       try { exports.dune_rt_audio_reset(); } catch { /* ignore */ }
+    }
+    // Never cut a full buffer with a hard edge: duck, flush, fade back in. The
+    // turbo path handles its own unmute after re-priming.
+    if (smooth && this.enabled && !this.turbo && this.outputGain) {
+      this.#cancelUnmute();
+      this.#applyGain(0, 0.02);
+      this.#scheduleUnmute();
     }
   }
 
