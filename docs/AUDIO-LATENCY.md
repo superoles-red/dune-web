@@ -160,20 +160,23 @@ is visible; a tap on the empty area starts the host, enables audio
 is frozen again; pressing NEW CAMPAIGN while frozen opens the houses screen and
 releases the machine.
 
-### 4.6 Replay the original intro (home screen button)
+### 4.6 Rewind the original intro (home screen button)
 
 A small `INTRO` button sits in the lower-right corner of the title artwork on the
-home screen (`#replay-intro`, RU label `ЗАСТАВКА`).  Pressing it hides the HTML
-home, resets the emulated console (`host.boot()`) and lets the original intro
-play full screen again — including its music; when the native main menu is ready
-the HTML home fades back in.  The replay is driven by the game's own boot code,
-so the opening logos and the menu theme are the original ones and the current
-save/campaign state is untouched.
+home screen (`#replay-intro`, RU label `ЗАСТАВКА`).  Pressing it only rewinds the
+emulated console to its reset vector (`host.boot()`): the **original intro plays
+again in its normal place** — the home hero area, behind the HTML home screen —
+exactly like on startup.  The home screen and its menu buttons stay visible and
+usable; there is no separate full-screen page, no view switch and no hidden UI.
+The current save/campaign state is untouched; when the intro reaches the native
+main menu the home screen simply continues (the cached static title art is used
+until the first fresh intro pixels arrive).
 
 Verified by `tests/browser/intro-replay.mjs`: the button is visible on home, a
-press switches the machine back to `boot`, hides the HTML layer, renders 45+
-native intro frames, then returns to `main` with the home screen and music
-restored.  Screenshots: `test-results/audio-fix/ui/intro-replay-*.png`.
+press keeps `view === 'home'` and the HTML layer visible, rewinds the machine to
+`boot`, renders 45+ native intro frames in the home hero, then returns to
+`main` with home and music intact and the menu buttons still clickable.
+Screenshots: `test-results/audio-fix/ui/intro-replay-*.png`.
 
 ### 4.7 Pause → main menu keeps the music (reference behaviour)
 
