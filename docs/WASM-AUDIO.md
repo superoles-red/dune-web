@@ -164,68 +164,66 @@ when the staging matches).  Nothing shared is modified.
 
 ## 4. Host bridge (`web/host/audio.mjs` + `web/host/audio-worklet.js`)
 
+The host side moved from an unbounded "post everything and hope" bridge to a
+small, device-clocked playback controller; the button feedback moved out of the
+emulated game loop into an AudioWorklet mix.  Both are host-only files: the
+shipped `runtime.wasm`, its ABI, the Z80 translation and the DSAV v2 layout are
+untouched.  The full design, root-cause measurements and acceptance numbers are
+in [AUDIO-LATENCY.md](AUDIO-LATENCY.md); the short version:
+
 ```
-machine_advance() ──audio_sync()──► YM2612+PSG → 48 kHz i16 stereo ring (32768 fr)
-        ▲                                              │
-        │ dune_rt_machine_step()                       │ dune_rt_audio_pop(ptr, n)
-        │                                              ▼
-   DuneHost ◄──────────── DuneAudio.pump() ─────► AudioWorkletNode('dune-pcm')
-                                                        │ process() → destination
+machine_advance() ──audio_sync()──► YM2612+PSG → native 48 kHz ring
+        ▲                                              │ dune_rt_audio_pop(ptr, n)
+        │ dune_rt_machine_step()                       ▼
+   DuneHost ── pump(): bounded to the target ──► AudioWorkletNode('dune-pcm')
+        │                    backlog                        │ process() → gain → destination
+        └── pointerdown ── playSfx(captured cue) ───────────┘ (mixed immediately, bypasses the queue)
 ```
 
-* `DuneAudio.enable()` must run inside a user gesture: creates/resumes the
-  `AudioContext({sampleRate: 48000})`, loads the worklet module, allocates a PCM
-  scratch buffer with the runtime's `malloc`, calls
-  `dune_rt_set_audio_mode(3)` and `dune_web_audio_levels(music, sound)`.
-* `DuneAudio.pump({maxChunks})` drains the ring in 2048-frame packets and posts
-  transferable `Int16Array`s to the worklet; it also accumulates host-side peak /
-  RMS telemetry (`stats()`).
-* The worklet owns a 16384-frame playback ring, writes the device clock, reports
-  `{frames, underruns, queued}` every 4800 frames and drops the oldest frame if
-  JS overproduces (same policy as the SDL path — the chip clock is never
-  rewound).
-* `setLevels(music, sound)` forwards percent levels (100/50/25/10/0) to
-  `dune_web_audio_levels`; the native `em_web_audio_levels.h` maps GEMS physical
-  voices to music/SFX classes without touching CPU or save state.
-* `flush()/resetPeak()/suspend()/resume()/disable()` handle save load, visibility
-  and pause.  `disable()` sets the runtime back to `AUDIO_STUB`.
+* **Bounded backlog.** The worklet ring is 16 384 frames (0.34 s) but the
+  bridge only keeps `targetFrames` (default **2048 frames = 42.7 ms**) queued;
+  audio produced faster than the device clock (a stalled main thread catching
+  up, test fast-forward) is drained and dropped, never queued.  This removes the
+  0.8–1.0 s backlog and the +277…+393 ms/min growth measured on the old bridge.
+* **Queue servo.** The processor slightly adjusts its resampling ratio (±0.3 %,
+  inaudible pitch) to hold the backlog at the target, so producer/device clock
+  drift no longer accumulates as latency.
+* **Bounded adaptive cushion.** Only real worklet underruns raise the target
+  (+1024 frames, max 8192 = 170 ms, one bump per ~800 ms); 15 s of health walk
+  it back to the base.  The old unbounded high-water mark (up to 512 ms, held
+  for 20 s) was the "sound suddenly starts lagging" mechanism.
+* **No clicks.** 5 ms fade-in on (re)prime, 2.7 ms fade-out on starvation,
+  crossfade after a producer discontinuity, and a gain node for smooth
+  turbo/flush transitions.  Turbo now ducks the output first and only then tells
+  the worklet to drain (the old order cut the music on the first quantum).
+* **Render-clock telemetry.** The worklet reports `receivedFrames`,
+  `consumedFrames`, `queued`, `underruns`, `overflowFrames`, `sfxFrames` every
+  512 output frames; `audio.stats()` exposes `queueFrames`, `targetFrames`,
+  `queueMs`, `latencyMs`, `underruns`, `overflows`, `droppedFrames`.
+* **Instant button feedback.** `web/host/ui-cue.mjs` captures the game's own
+  menu cue once from the player's ROM (on device, cached in OPFS next to the
+  generated core) and replays it through `playSfx()`; the worklet mixes it into
+  the current render quantum, so a press is audible in ~5–15 ms instead of
+  0.2–1.0 s, always the same cue.  Until the capture exists the old request path
+  is used only in scenes where it is consumed at the next 33 ms poll.
 
-### Exact host wiring (for `web/host/host.mjs` / the parent shell)
+### Exact host wiring
 
 ```js
-// 1. import once (host.mjs)
 import { DuneAudio } from './audio.mjs';
-
-// 2. in the DuneHost constructor, after this.exports exists at boot time
-//    (safe before boot: DuneAudio only touches the runtime when enabled):
-this.audio = new DuneAudio({ host: this });
-
-// 3. user gesture (button/pointerdown handler in the shell or debug page)
-await host.audio.enable();          // AudioContext + worklet + AUDIO_ON
-
-// 4. frame loop, after advancing the machine (e.g. in start()'s rAF callback
-//    right after host.advanceSteps(...)):
-host.audio.pump();                  // no-op until enabled
-
-// 5. pause/visibility/save-load:
-host.audio.suspend(); host.audio.resume();
-host.audio.flush();                 // after host.loadState(bytes)
-host.audio.setLevels(musicPercent, soundPercent);  // 100/50/25/10/0
-host.audio.stats();                 // {frames, peak, rms, worklet…}
+this.audio = new DuneAudio({ host: this });     // in the DuneHost constructor
+await host.audio.enable({ music, sound });       // after boot, from a gesture path
+host.audio.pump();                               // after each advanceSteps batch
+host.audio.suspend(); host.audio.resume();       // visibility / page lifecycle
+host.audio.flush();                              // after loadState()
+host.audio.setLevels(musicPercent, soundPercent); // 100/50/25/10/0
+host.audio.setTurbo(host.timeScale > 1);         // transition fast-forward
+host.audio.setSfxSample(samples); host.audio.playSfx(samples); // captured UI cue
 ```
 
-Runtime exports the bridge calls (all in the rebuilt `runtime.wasm`):
-`dune_rt_set_audio_mode`, `dune_rt_audio_pop`, `dune_rt_audio_available`,
-`dune_rt_audio_rate`, `dune_rt_audio_ring_frames`, `dune_rt_audio_peak`,
-`dune_rt_audio_frames`, `dune_rt_audio_reset_peak`, `dune_rt_audio_reset`,
-`dune_web_audio_levels`.  `enable()` requires the 2-slot game table (real
-`translated_z80_step`) to be installed, otherwise `AUDIO_ON` starts the Z80 and
-the machine faults.
-
-The bridge never touches emulation state: it only moves native PCM to the
-device.  Audio stays silent and costs nothing until `enable()` is called.
-
----
+Runtime exports used: `dune_rt_set_audio_mode`, `dune_rt_audio_pop`,
+`dune_rt_audio_available`, `dune_rt_audio_reset`, `dune_rt_audio_peak`,
+`dune_rt_audio_frames`, `dune_web_audio_levels` (all unchanged from §3).
 
 ## 5. How to verify
 
@@ -327,6 +325,7 @@ python3.12 -m unittest discover -s tests/wasm_full
 python3.12 -m unittest discover -s tests/wasm_emitter
 python3.12 -m unittest discover -s tests/wasm_integration
 node --test 'tests/wasm_runtime/**/*.test.mjs'
+node --test tests/host/audio-latency.test.mjs tests/host/ui-cue.test.mjs
 DUNE_ROM=... node --test tests/host/audio.test.mjs
 node tests/browser/play.mjs
 ```
@@ -341,33 +340,27 @@ and skips without `DUNE_ROM`/`DUNE_BASELINE`.
 
 ## 6. Limitations / what is left
 
-1. **Browser bundles.** `web/runtime/{runtime.wasm,loader.mjs}`,
-   `web/py-src/abi.json` and `web/reference.json` were refreshed with
-   `tools/bundle_web.py` after the runtime rebuild (12:08) and now point at
-   `runtime.wasm 898 726 B / SHA 94b5f8a4…`; the Pyodide build still emits the
-   Z80 stub, so `web/reference.json` pins the stub artifact (`e79ba876…`,
-   3 142 823 B) until the Pyodide emitter is switched to real Z80 (below).
-   `web/host/host.mjs` / `web/host/play.html` already work against
-   `runtime/wasm/runtime.wasm` directly.
-2. **Pyodide package must be re-bundled once.** `web/py-src/build_game_wasm.py`
-   now emits the real Z80 module (3 553 097 B / `2bac9d1f…`, +410 KB and a few
-   seconds of build time), and the reference JSONs are re-pinned, but
-   `web/py-package.zip` and `web/vendor` are generated: run
-   `python3 tools/bundle_web.py` once to publish the new Pyodide package.  Until
-   then the page checks the build against the committed reference and rejects
-   the old (stub) build.
-3. **UI wiring.** `web/host/host.mjs` does not call `DuneAudio` yet (the audio
-   path is tested directly on `DuneHost`; the parent adds the one import + two
-   call sites after the concurrent host edits land).  `web/app.mjs` is out of
-   scope for this task.
-4. **Audio during fast-forward / hidden tab.** The bridge handles
-   `suspend()/resume()/flush()` but the app shell must call them on
-   `visibilitychange`/pause; otherwise the ring drops frames (native `dropped`
-   counter) while the worklet is suspended.
-5. **Save-state audio.** DSAV v2 keeps the chip state (`ym_size` field) but the
+1. **Bundled artifacts.** `web/runtime/runtime.wasm` (903 733 B,
+   SHA `9c830331…`) is the same pinned runtime as `runtime/wasm/runtime.wasm`
+   and `web/reference.json` pins both it and the Pyodide-emitted game core
+   (`2bac9d1f…`, 3 553 097 B).  Any runtime change still requires
+   `python3 tools/bundle_web.py` (or the deploy workflow, which runs it) before
+   the page accepts the bundle.
+2. **Audio during fast-forward / hidden tab.** `host.mjs` ducks/drains audio
+   while `setTimeScale > 1`, and the shell calls `suspend()/resume()/flush()` on
+   `visibilitychange`/pause; a host that embeds `DuneAudio` must keep those
+   calls, otherwise the ring can overflow while the device clock is stopped.
+3. **Button-cue capture is a one-time on-device operation.** `ui-cue.mjs`
+   records the game's own menu cue from the player's ROM (SFX-class; the native
+   wrapper still respects the in-game SOUND option).  The sample is cached in
+   OPFS keyed by ROM+core SHA and never committed/uploaded.  If the native menu
+   never exposes a clean cue (unknown revision, native SOUND disabled) the shell
+   keeps the old request path, restricted to scenes whose poll consumes it in
+   1–2 frames; real-iPhone Safari/OPFS behaviour still needs a device check.
+4. **Save-state audio.** DSAV v2 keeps the chip state (`ym_size` field) but the
    host output ring is deliberately not saved; `audio.flush()` is called after
    load.  A few milliseconds of pre-save PCM are discarded — by design.
-6. **Accuracy limits inherited from the original port.** The Z80 translation only
+5. **Accuracy limits inherited from the original port.** The Z80 translation only
    covers the guarded images (2577 PCs); a PC outside them, or RAM bytes that
    match no variant, faults with canonical 17 exactly like the C core.  The
    differential proves equivalence with the C oracle, not with a silicon
