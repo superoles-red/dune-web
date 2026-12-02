@@ -1,5 +1,6 @@
-// Home-screen "INTRO" button: replays the original opening (with music) and
-// returns to the HTML home when the native main menu is ready again.
+// Home-screen "INTRO" button: rewinds the original opening in place.  The home
+// screen and its buttons must stay; the intro replays in its normal place (the
+// home hero area), exactly like on startup — not on a separate full-screen page.
 //
 //   DUNE_ROM="$PWD/.local/wasm-z80/http/rom.gen" node tests/browser/intro-replay.mjs
 
@@ -54,24 +55,26 @@ const seedOpfs = async (page) => {
 const stateOf = (page) => page.evaluate(() => {
   const ui = window.__DUNE_UI__; const host = window.__DUNE_HOST;
   const audio = host?.audio; const st = audio?.stats?.() ?? null;
-  const scope = ui?.hero;
+  const button = document.querySelector('#replay-intro');
+  const visible = (element) => { if (!element) return false; const r = element.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   return {
     ready: window.__BYOP_READY__ === true,
     scene: ui?.state?.scene ?? null,
+    sceneReady: ui?.state?.sceneReady === true,
     view: ui?.view ?? null,
     displayed: ui?.displayed ?? null,
-    replayMode: !!ui?.replayMode,
     uiHidden: !!ui?.element?.hidden,
-    homeVisible: !!document.querySelector('#new-campaign') && !!document.querySelector('#new-campaign')?.offsetParent,
-    buttonVisible: (() => { const b = document.querySelector('#replay-intro'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; })(),
-    buttonLabel: document.querySelector('#replay-intro .intro-replay-label')?.textContent ?? null,
-    buttonAria: document.querySelector('#replay-intro')?.getAttribute('aria-label') ?? null,
+    homeVisible: visible(document.querySelector('#new-campaign')),
+    buttonVisible: visible(button),
+    buttonLabel: button?.querySelector('.intro-replay-label')?.textContent ?? null,
+    buttonAria: button?.getAttribute('aria-label') ?? null,
+    homeVideoStarted: ui?.homeVideoStarted === true,
+    heroPaints: ui?.heroPaints ?? null,
     renderedFrames: host?.metrics?.renderedFrames ?? null,
     instructions: host?.metrics?.instructions ?? null,
     audioEnabled: !!audio?.enabled,
     audioRms: st?.rms ?? null,
     nativeAudioRecent: audio?.audibleRecently?.(700) === true,
-    scope,
   };
 });
 
@@ -100,35 +103,55 @@ try {
   if (!before.buttonVisible) note('the INTRO button is not visible on the home screen');
   if (!/ЗАСТАВКА|INTRO/i.test(before.buttonLabel || '')) note(`unexpected INTRO label: ${before.buttonLabel}`);
   if (!before.buttonAria) note('the INTRO button has no accessible label');
+  if (before.uiHidden) note('the home screen is hidden before the replay');
   await page.screenshot({ path: path.join(OUT, 'intro-replay-button.png') });
 
   const framesBefore = before.renderedFrames ?? 0;
   await page.click('#replay-intro', { timeout: 15000 });
-  await page.waitForFunction(() => window.__DUNE_UI__?.replayMode === true || window.__DUNE_UI__?.element?.hidden === true, null, { timeout: 15000, polling: 100 });
-  // The intro really has to render (not just a black reset frame).
+  // The console rewinds: the native scene must leave the main menu and the intro
+  // must render again, while the HTML home and its buttons stay in place.
+  await page.waitForFunction(() => ['boot', 'title'].includes(window.__DUNE_UI__?.state?.scene), null, { timeout: 20000, polling: 100 });
   await page.waitForFunction((frames) => (window.__DUNE_HOST?.metrics?.renderedFrames ?? 0) > frames + 45, framesBefore, { timeout: 30000, polling: 100 });
   const during = await stateOf(page);
   report.during = { ...during, framesBefore };
   console.log('during replay:', JSON.stringify(report.during));
-  if (!during.uiHidden) note('the HTML home was not hidden during the intro replay');
-  if (!during.replayMode) note('replay mode was not reported');
-  if (!(during.renderedFrames > framesBefore + 45)) note('the original intro did not render after replay started');
+  if (during.uiHidden) note('the home screen was hidden: the intro must replay in place, not as a separate screen');
+  if (!during.homeVisible) note('the home menu buttons disappeared during the intro replay');
+  if (!during.buttonVisible) note('the INTRO button disappeared during the intro replay');
+  if (during.view !== 'home') note(`the UI switched to a separate view (${during.view}) during the intro replay`);
+  if (!(during.renderedFrames > framesBefore + 45)) note('the original intro did not render after the rewind');
+  // The home hero has to show the live intro again (not stay on the static title).
+  await page.waitForFunction(() => window.__DUNE_UI__?.homeVideoStarted === true, null, { timeout: 15000, polling: 100 });
+  await page.waitForTimeout(900);
   await page.screenshot({ path: path.join(OUT, 'intro-replay-playing.png') });
 
-  // The original intro must bring back the main menu (and the HTML home) on its own.
-  await page.waitForFunction(() => window.__DUNE_UI__?.replayMode !== true && window.__DUNE_UI__?.view === 'home', null, { timeout: 60000, polling: 150 });
-  await page.waitForSelector('#new-campaign', { state: 'visible', timeout: 20000 });
+  // The intro must come back to the original main menu on its own; the home stays.
+  await page.waitForFunction(() => window.__DUNE_UI__?.state?.scene === 'main' && window.__DUNE_UI__?.state?.sceneReady === true, null, { timeout: 60000, polling: 150 });
   await page.waitForFunction(() => window.__DUNE_HOST?.audio?.audibleRecently?.(700) === true, null, { timeout: 30000, polling: 250 });
   await page.waitForTimeout(500);
   const after = await stateOf(page);
   report.after = after;
   console.log('after replay:', JSON.stringify(after));
-  if (!after.homeVisible) note('home screen did not come back after the intro replay');
+  if (after.uiHidden) note('the home screen is hidden after the intro replay');
+  if (!after.homeVisible) note('home screen is not visible after the intro replay');
   if (!after.buttonVisible) note('the INTRO button disappeared after the replay');
+  if (after.view !== 'home') note(`unexpected view after replay: ${after.view}`);
   if (!(after.scene === 'main')) note(`scene after replay is ${after.scene}, expected main`);
   if (!after.audioEnabled) note('audio was lost after the intro replay');
   if (!after.nativeAudioRecent) note('no music after the intro replay');
   if (!(after.audioRms > 0)) note(`audio pipeline reports no signal after replay (rms ${after.audioRms})`);
+  // The menu buttons must still be usable (not just painted).
+  const clicked = await page.evaluate(() => {
+    const button = document.querySelector('#new-campaign');
+    if (!button) return false;
+    button.click();
+    return true;
+  });
+  report.menuUsable = clicked;
+  if (!clicked) note('the menu buttons are not clickable after the replay');
+  await page.waitForTimeout(300);
+  report.afterMenu = await stateOf(page);
+  console.log('after menu click:', JSON.stringify({ view: report.afterMenu.view, scene: report.afterMenu.scene }));
   await page.screenshot({ path: path.join(OUT, 'intro-replay-after.png') });
 
   const unexpected404 = notFound.filter((url) => !/(credits\/|demo[\w-]*\.state\.bin|dune-sega-web\/)/.test(url));
