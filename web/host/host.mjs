@@ -29,30 +29,12 @@ import {
   cString,
 } from '../runtime/loader.mjs';
 import { DuneAudio } from './audio.mjs';
+import { planStepBlock } from './step-planner.mjs';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
 
 const FALLBACK_MASTER_HZ = 53693175; // Genesis NTSC master clock (68k × 7)
-/* A translated 68000 instruction is not 32 master cycles: the Dune core
- * averages ~76 (10.9 CPU cycles × 7), and the tail block of the frame loop used
- * to plan instructions as if each one cost 32 master cycles.  That overshot
- * every animation frame by ~1-2 %, so the emulated machine ran ~1.8 % faster
- * than the AudioContext device clock; the audio bridge had to drop the surplus
- * (native-ring trims/crackle) and the output backlog never settled.
- *
- * ``planStepBlock`` sizes the next batch from a running estimate of the real
- * cycles/instruction and steps a single instruction when the remaining budget
- * is small, so a frame cannot overshoot its master-cycle target by more than
- * one instruction.  Exported for the host-clock regression test. */
-export function planStepBlock(remainingCycles, avgCyclesPerInstruction) {
-  const avg = Math.max(20, Math.min(400, Number(avgCyclesPerInstruction) || 76));
-  // Near the target, and whenever an instruction could be expensive (DMA,
-  // division: up to ~8 k master cycles), step one instruction at a time so the
-  // overshoot is at most that instruction, never a whole batch.
-  if (remainingCycles < 8192 || !(remainingCycles > avg * 4)) return 1;
-  return Math.max(8, Math.min(512, Math.floor(remainingCycles / (avg * 1.06))));
-}
 const EMULATED_FPS = 60;
 const ROM_BYTES_EXPECTED = 1024 * 1024;
 /* Path A has no SDL window; the camera/tap adapters read this virtual surface

@@ -77,9 +77,9 @@ SFX-class (survives a music-only mute) and is 105–155 ms long, peak ≈ 6 400 
 ### 4.1 Host clock (web/host/host.mjs)
 
 The rAF loop now plans instruction batches from a running **real
-cycles-per-instruction estimate** (`planStepBlock`), steps a single instruction
-near the frame target, and pays any instruction-boundary overshoot out of the
-next frame (`clockCarry`).  Measured in the browser: emulation/wall =
+cycles-per-instruction estimate** (`web/host/step-planner.mjs::planStepBlock`),
+steps a single instruction near the frame target, and pays any
+instruction-boundary overshoot out of the next frame (`clockCarry`).  Measured in the browser: emulation/wall =
 **0.99993** (was 1.01785), native-ring drops **0** in 8 s.
 
 ### 4.2 Playback bridge (web/host/audio.mjs + audio-worklet.js)

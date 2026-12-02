@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const { planStepBlock } = await import(path.join(ROOT, 'web/host/host.mjs'));
+const { planStepBlock } = await import(path.join(ROOT, 'web/host/step-planner.mjs'));
 
 const MASTER_HZ = 53693175;
 const FRAME_MS = 1000 / 60; // 16.667 ms of wall time per rAF
