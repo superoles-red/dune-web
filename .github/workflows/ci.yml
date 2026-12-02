@@ -30,6 +30,8 @@ jobs:
         run: python3 -m unittest discover -s tests/wasm_z80
       - name: Ported input layer tests
         run: node --test 'tests/input/*.test.mjs'
+      - name: Audio latency/button-feedback unit tests (no device, no ROM)
+        run: node --test tests/host/audio-latency.test.mjs tests/host/ui-cue.test.mjs tests/host/host-clock.test.mjs
       - name: Workspace contract (profile, runtime manifest, references)
         run: python3 tools/check_workspace.py
 

@@ -34,6 +34,25 @@ const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
 
 const FALLBACK_MASTER_HZ = 53693175; // Genesis NTSC master clock (68k × 7)
+/* A translated 68000 instruction is not 32 master cycles: the Dune core
+ * averages ~76 (10.9 CPU cycles × 7), and the tail block of the frame loop used
+ * to plan instructions as if each one cost 32 master cycles.  That overshot
+ * every animation frame by ~1-2 %, so the emulated machine ran ~1.8 % faster
+ * than the AudioContext device clock; the audio bridge had to drop the surplus
+ * (native-ring trims/crackle) and the output backlog never settled.
+ *
+ * ``planStepBlock`` sizes the next batch from a running estimate of the real
+ * cycles/instruction and steps a single instruction when the remaining budget
+ * is small, so a frame cannot overshoot its master-cycle target by more than
+ * one instruction.  Exported for the host-clock regression test. */
+export function planStepBlock(remainingCycles, avgCyclesPerInstruction) {
+  const avg = Math.max(20, Math.min(400, Number(avgCyclesPerInstruction) || 76));
+  // Near the target, and whenever an instruction could be expensive (DMA,
+  // division: up to ~8 k master cycles), step one instruction at a time so the
+  // overshoot is at most that instruction, never a whole batch.
+  if (remainingCycles < 8192 || !(remainingCycles > avg * 4)) return 1;
+  return Math.max(8, Math.min(512, Math.floor(remainingCycles / (avg * 1.06))));
+}
 const EMULATED_FPS = 60;
 const ROM_BYTES_EXPECTED = 1024 * 1024;
 /* Path A has no SDL window; the camera/tap adapters read this virtual surface
@@ -114,6 +133,7 @@ export class DuneHost {
     this.rafHandle = 0;
     this.lastTick = 0;
     this.lastCycles = 0;
+    this.avgCyclesPerInstruction = 76; // measured on the Dune 68000 core
 
     this._dataView = null;
     this._dataBuffer = null;
@@ -569,6 +589,11 @@ export class DuneHost {
     this.running = true;
     this.lastTick = performance.now();
     this.lastCycles = this.metrics.masterCycles;
+    // Instruction-boundary stepping can overshoot a frame's master-cycle target
+    // by up to one instruction.  Pay that overshoot out of the NEXT frame's
+    // credit instead of letting it become a permanent ~1.8 % speed-up relative
+    // to the AudioContext device clock (which forced continuous audio drops).
+    this.clockCarry = 0;
     const maxCatchUp = this.masterHz * maxCatchUpSeconds;
     const tick = (now) => {
       if (!this.running) return;
@@ -576,7 +601,15 @@ export class DuneHost {
       this.lastTick = now;
       let credit = (elapsedMs * this.masterHz) / 1000 * (this.timeScale || 1);
       if (credit > maxCatchUp) credit = maxCatchUp;
-      const target = this.lastCycles + credit;
+      if (this.clockCarry > 0) {
+        const pay = Math.min(credit, this.clockCarry);
+        credit -= pay;
+        this.clockCarry -= pay;
+      } else if (this.clockCarry < 0) {
+        const borrow = Math.min(maxCatchUp - credit, -this.clockCarry);
+        if (borrow > 0) { credit += borrow; this.clockCarry += borrow; }
+      }
+      const target = this.lastCycles + Math.max(0, credit);
       const started = performance.now();
       const step = this.stepFunction();
       // A frame may never emulate more than a bounded number of chunks, and a
@@ -586,9 +619,22 @@ export class DuneHost {
       let progressed = this.metrics.masterCycles;
       while (this.metrics.masterCycles < target && !this.fault) {
         const remaining = target - this.metrics.masterCycles;
-        const block = Math.min(512, Math.max(16, Math.ceil(remaining / 32)));
+        const block = planStepBlock(remaining, this.avgCyclesPerInstruction);
+        const beforeCycles = this.metrics.masterCycles;
         for (let i = 0; i < block; i += 1) step();
         this.#syncCpu();
+        if (block > 1) {
+          // Track the real master cycles per translated instruction.  The CPU
+          // work per instruction varies (DMA, division, ...), so an exponential
+          // average keeps the batch size right without a sync per instruction.
+          const spent = this.metrics.masterCycles - beforeCycles;
+          if (spent > 0 && spent < 7 * 4096 * block) {
+            const observed = spent / block;
+            this.avgCyclesPerInstruction += (observed - this.avgCyclesPerInstruction) * 0.2;
+            if (!Number.isFinite(this.avgCyclesPerInstruction)) this.avgCyclesPerInstruction = 76;
+            this.avgCyclesPerInstruction = Math.max(20, Math.min(400, this.avgCyclesPerInstruction));
+          }
+        }
         chunks += 1;
         if (this.metrics.masterCycles > progressed) {
           progressed = this.metrics.masterCycles;
@@ -608,8 +654,16 @@ export class DuneHost {
         }
       }
       if (!this.metrics.stalled) this.stallLogged = false;
+      // Carry the instruction-boundary overshoot (or a stalled frame's debt)
+      // into the next frame, bounded so a single frame can neither lose nor gain
+      // more than half a second worth of catch-up work.
+      const margin = maxCatchUp / 2;
+      this.clockCarry = Math.max(-margin, Math.min(margin, this.clockCarry + (this.metrics.masterCycles - target)));
       this.lastCycles = this.metrics.masterCycles;
-      this.audio.pump();
+      // Let the audio bridge size its cushion for this display's real frame
+      // interval: a throttled device (or a long canvas paint) needs a cushion
+      // of ~one frame + a chunk, not the 42 ms that suits 60 fps.
+      this.audio.pump({ frameMs: elapsedMs });
       // 'building' means the app owns the canvas: it paints the native
       // building-menu frame and routes cell taps through building_ui_tap.
       const expanded = this.presentation === 'expanded'

@@ -6,29 +6,38 @@
  * AudioWorklet (web/host/audio-worklet.js).  No emulation state is duplicated
  * in JS: samples, mixing, DC removal and voice levels stay native.
  *
+ * Latency contract (this is what the player hears):
+ *   - the worklet is kept at a small, *stable* backlog (``targetFrames``,
+ *     default 2048 frames = 42.7 ms) and its queue-depth servo removes the
+ *     slow producer/device clock drift that used to make the lag appear "out of
+ *     nowhere" and stay;
+ *   - the bridge posts only enough PCM to hold that backlog.  Audio produced
+ *     faster than the device clock (main-thread catch-up after a stall, test
+ *     fast-forward) is drained and dropped instead of being queued forever, so
+ *     the output latency can never creep up;
+ *   - the backlog target adapts only within a bounded window after real
+ *     underruns (max ``maxTargetFrames``) and walks back down when the device
+ *     is healthy again;
+ *   - button/global UI cues are mixed by the worklet itself when a captured
+ *     sample is available (``playSfx``), bypassing the queue entirely.
+ *
  * The two runtime exports this bridge needs live in
  * ``tools/wasm_runtime/src/dune_rt_audio.inc``:
  *
  *   dune_rt_set_audio_mode(3)    -> AUDIO_ON (Z80 scheduler + synthesis)
  *   dune_rt_audio_pop(ptr, n)    -> drain up to n interleaved i16 stereo frames
- *
- * Usage (host page):
- *
- *   import { DuneAudio } from './audio.mjs';
- *   const audio = new DuneAudio({ host });
- *   button.addEventListener('click', async () => { await audio.enable(); });
- *   // in the frame loop, after host.advanceSteps():
- *   audio.pump();
- *
- * ``enable()`` must run inside a user gesture (AudioContext policy).  The class
- * never creates a context at construction time so a page that is never clicked
- * stays silent and costs nothing.
  */
 
 export const AUDIO_RATE = 48000;
 export const MUSIC_LEVELS = Object.freeze([100, 50, 25, 10, 0]);
 
 const DEFAULT_WORKLET_URL = new URL('./audio-worklet.js', import.meta.url);
+
+/** Requested jitter cushion: 1024 frames per chunk, 2 chunks of backlog. */
+const DEFAULT_CHUNK_FRAMES = 1024;
+const DEFAULT_TARGET_FRAMES = 2048;
+const MAX_TARGET_FRAMES = 8192;
+const MIN_TARGET_FRAMES = 1024;
 
 export class AudioUnavailableError extends Error {
   constructor(message) {
@@ -40,6 +49,10 @@ export class AudioUnavailableError extends Error {
 function clampLevel(value) {
   const level = Number(value);
   return MUSIC_LEVELS.includes(level) ? level : 100;
+}
+
+function clamp(value, low, high) {
+  return value < low ? low : value > high ? high : value;
 }
 
 /**
@@ -54,14 +67,18 @@ export class DuneAudio {
   constructor({
     host = null,
     workletUrl = DEFAULT_WORKLET_URL,
-    chunkFrames = 2048,
+    chunkFrames = DEFAULT_CHUNK_FRAMES,
+    targetFrames = DEFAULT_TARGET_FRAMES,
     music = 100,
     sound = 100,
     audioContextFactory = null,
   } = {}) {
     this.host = host;
     this.workletUrl = workletUrl;
-    this.chunkFrames = Math.max(64, Math.min(8192, Math.floor(chunkFrames)));
+    this.chunkFrames = Math.max(256, Math.min(4096, Math.floor(chunkFrames)));
+    this.baseTargetFrames = clamp(Math.floor(targetFrames), MIN_TARGET_FRAMES, MAX_TARGET_FRAMES);
+    this.targetFrames = this.baseTargetFrames;
+    this.maxTargetFrames = MAX_TARGET_FRAMES;
     this.music = clampLevel(music);
     this.sound = clampLevel(sound);
     this.audioContextFactory = audioContextFactory;
@@ -69,29 +86,44 @@ export class DuneAudio {
     this.node = null;
     this.outputGain = null;
     this.scratchPointer = 0;
-    // Fast-forwarded transitions (host.timeScale > 1) synthesize PCM faster
-    // than the device plays it. Posting that stream caused the audible
-    // "hiccup": the worklet ring overshot, whole blocks were dropped, and the
-    // flush on turbo exit cut the queued music. While turbo is on the output is
-    // ducked, the runtime ring is drained without posting, and playback fades
-    // back in after the worklet re-primes.
     this.turbo = false;
+    this.suspended = false;
     this.gainLevel = 1;
     this.unmuteTimer = 0;
+    this.muteTimer = 0;
     this.pumpTimer = 0;
     this.moduleLoaded = false;
     this.enabled = false;
     this.workletReady = false;
-    this.workletStats = { frames: 0, underruns: 0, overflow: 0, queued: 0, sampleRate: 0 };
-    // Jitter-buffer high-water mark. It starts at the old ~0.19 s and grows
-    // adaptively when the worklet reports underruns: on a CPU-throttled phone
-    // the main thread can stall past the small cushion during screen paints,
-    // which is audible as a fade gap even though the music path is intact.
-    // The extra latency only appears on devices that actually need it.
-    this.highWaterFrames = this.chunkFrames * 4 + 1024;
-    this.underrunStreak = 0;
+    // Backlog accounting: ``postedFrames`` is cumulative host output,
+    // ``receivedFrames``/``queued`` come from the worklet's render clock.
+    this.postedFrames = 0;
+    this.pendingDiscontinuity = false;
+    this.workletStats = {
+      frames: 0, // render-clock output frames (cumulative)
+      receivedFrames: 0,
+      consumedFrames: 0,
+      queued: 0,
+      targetFrames: this.baseTargetFrames,
+      underruns: 0,
+      underrunFrames: 0,
+      overflowFrames: 0,
+      flushes: 0,
+      primed: false,
+      muted: false,
+      rateAdjust: 0,
+      sampleRate: 0,
+      sourceRate: AUDIO_RATE,
+    };
     this.lastUnderruns = 0;
-    this.lastBufferBumpAt = 0;
+    this.lastUnderrunAt = 0;
+    this.lastTargetBumpAt = -1e9;
+    this.lastTargetDropAt = -1e9;
+    this.lastFrameBumpAt = -1e9;
+    this.lastFrameDropAt = -1e9;
+    this.frameGapMs = 0;
+    this.lastDropFrames = 0;
+    this.sfx = { sample: null, gain: 1 }; // captured native UI cue, if any
     this.metrics = createMetrics();
     this.log = [];
   }
@@ -173,10 +205,11 @@ export class DuneAudio {
         this.#note(`resume rejected: ${error.message}`);
       }
     }
-    if (!context.audioWorklet || typeof context.audioWorklet.addModule !== 'function') {
-      await this.#close();
-      throw new AudioUnavailableError('AudioContext.audioWorklet is not available');
-    }
+    try {
+      context.audioWorklet.addEventListener?.('processorerror', () => {
+        this.#note('worklet processorerror');
+      });
+    } catch { /* older Safari */ }
     if (!this.moduleLoaded) {
       try {
         await context.audioWorklet.addModule(String(this.workletUrl));
@@ -190,10 +223,14 @@ export class DuneAudio {
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [2],
+      processorOptions: {
+        targetFrames: this.targetFrames,
+        chunkFrames: this.chunkFrames,
+      },
     });
     this.node.port.onmessage = (event) => this.#onWorkletMessage(event.data);
     // A dedicated output gain lets the host duck/restore the device output
-    // around fast-forwarded transitions without touching the worklet ring.
+    // around fast-forwarded transitions and flushes without touching the ring.
     try {
       this.outputGain = context.createGain();
       this.outputGain.gain.value = this.gainLevel;
@@ -220,14 +257,18 @@ export class DuneAudio {
       throw new AudioUnavailableError('dune_rt_set_audio_mode(AUDIO_ON) failed');
     }
     this.enabled = true;
-    // The host may already be fast-forwarding a covered transition; stay muted
-    // until it returns to real time. Otherwise make sure the output is open:
-    // a turbo that ran before the context existed must not leave it ducked.
-    if (this.turbo) this.#applyGain(0, 0);
-    else if (this.gainLevel < 1) this.#applyGain(1, 0.10);
-    this.#startPumpTimer();
+    this.turbo = false;
+    this.suspended = false;
+    this.postedFrames = 0;
+    this.pendingDiscontinuity = false;
     this.metrics = createMetrics();
-    this.#note(`audio ON (${AUDIO_RATE} Hz, ${this.chunkFrames}-frame packets)`);
+    this.workletStats = { ...this.workletStats, frames: 0, receivedFrames: 0, consumedFrames: 0, queued: 0, underruns: 0, overflowFrames: 0, primed: false };
+    this.lastUnderruns = 0;
+    this.lastUnderrunAt = 0;
+    this.lastTargetBumpAt = -1e9;
+    this.#applyGain(1, 0);
+    this.#startPumpTimer();
+    this.#note(`audio ON (${AUDIO_RATE} Hz, ${this.chunkFrames}-frame packets, ${this.targetFrames}-frame target)`);
     return this.stats();
   }
 
@@ -247,8 +288,8 @@ export class DuneAudio {
     // make a frame longer than the 16 ms audio period.
     this.pumpTimer = setInterval(() => {
       if (!this.enabled) return;
-      try { this.pump({ maxChunks: 2 }); } catch { /* audio is best effort */ }
-    }, 8);
+      try { this.pump({ maxChunks: 1 }); } catch { /* audio is best effort */ }
+    }, 10);
   }
 
   #stopPumpTimer() {
@@ -257,7 +298,9 @@ export class DuneAudio {
 
   async #close() {
     this.#stopPumpTimer();
+    this.#cancelUnmute();
     if (this.node) {
+      try { this.node.port.postMessage({ type: 'playing', value: false }); } catch { /* ignore */ }
       try { this.node.disconnect(); } catch { /* already disconnected */ }
       this.node = null;
     }
@@ -265,8 +308,8 @@ export class DuneAudio {
       try { this.outputGain.disconnect(); } catch { /* already disconnected */ }
       this.outputGain = null;
     }
-    this.#cancelUnmute();
     this.turbo = false;
+    this.suspended = false;
     this.gainLevel = 1;
     if (this.context) {
       try { await this.context.close(); } catch { /* already closed */ }
@@ -291,7 +334,9 @@ export class DuneAudio {
 
   async suspend() {
     if (!this.enabled) return;
+    this.suspended = true;
     this.#stopPumpTimer();
+    this.#cancelUnmute();
     if (this.context && this.context.state === 'running') {
       try { await this.context.suspend(); } catch { /* ignore */ }
     }
@@ -299,8 +344,14 @@ export class DuneAudio {
 
   async resume() {
     if (!this.enabled) return;
+    this.suspended = false;
     this.#applyAudioSession();
     await this.#resume();
+    // Anything produced while the device clock was stopped is stale by an
+    // arbitrary amount: drop it and rebuild the low-latency cushion.
+    this.flush({ smooth: false });
+    this.#cancelUnmute();
+    this.#applyGain(1, 0.06);
     this.#startPumpTimer();
   }
 
@@ -317,28 +368,65 @@ export class DuneAudio {
     return false;
   }
 
+  /* ------------------------------------------------------------- latency -- */
+
+  /** Frames queued in the worklet plus frames posted but not yet received. */
+  backlogFrames() {
+    const stats = this.workletStats;
+    const inFlight = Math.max(0, this.postedFrames - (stats.receivedFrames || 0));
+    return inFlight + (stats.queued || 0);
+  }
+
+  /** Estimated time from a sample entering the ring to the speaker, in ms. */
+  latencyMs() {
+    const base = (this.context?.baseLatency || 0) + (this.context?.outputLatency || 0);
+    return (this.backlogFrames() * 1000) / AUDIO_RATE + base * 1000;
+  }
+
   /* ----------------------------------------------------------------- pcm -- */
 
-  /** Drain up to ``maxChunks`` packets and post them to the worklet. */
-  pump({ maxChunks = 2 } = {}) {
+  /** Drain native PCM into the worklet, bounded by the target backlog.
+   *
+   * Returns the number of frames posted.  When the producer outruns the device
+   * clock (fast-forwarded emulation / catch-up after a stalled frame), the
+   * oldest excess is dropped rather than queued, so the playback latency stays
+   * at the target instead of growing with the session. */
+  pump({ maxChunks = 2, frameMs = 0 } = {}) {
     if (!this.enabled || !this.node) return 0;
-    // Fast-forwarded transitions: keep the native ring empty and the device
-    // silent instead of posting an out-of-sync, block-dropping stream.
-    if (this.turbo) return this.#discardProduced();
-    // Never outrun the device clock: keep a small jitter buffer (~150 ms). When
-    // the queue is high, wait for the worklet to consume instead of posting
-    // more bursts, which used to fill the ring and cycle through audible drops.
-    const queued = this.workletStats.queued || 0;
-    const highWater = this.highWaterFrames;
-    if (queued >= highWater) return 0;
-    const exports = this.host.exports;
-    const memory = this.host.memory;
-    if (!memory || !memory.buffer) return 0;
+    if (frameMs > 0) this.frameGapMs = frameMs > 1000 ? 1000 : frameMs;
+    if (this.turbo || this.suspended || (this.context && this.context.state !== 'running')) {
+      // Fast-forwarded emulation can generate several times real time; drain
+      // aggressively so the native ring never becomes a second latency buffer.
+      return this.#discardProduced(this.turbo ? Math.max(maxChunks, 64) : Math.max(maxChunks, 8));
+    }
+    const exports = this.host?.exports;
+    const memory = this.host?.memory;
+    if (!exports || !memory || !memory.buffer) return 0;
+    // The native ring is a second producer buffer; keeping it near-empty is
+    // what bounds the total latency.  Drop old audio if it accumulated while
+    // the page (or the render loop) was stalled.
+    const nativeCeiling = this.chunkFrames * 2 + 1024;
+    let available = exports.dune_rt_audio_available();
+    if (available > nativeCeiling) {
+      let dropped = 0;
+      while (available > nativeCeiling) {
+        const n = exports.dune_rt_audio_pop(this.scratchPointer, Math.min(available - nativeCeiling, this.chunkFrames));
+        if (!n) break;
+        dropped += n;
+        available -= n;
+      }
+      if (dropped) {
+        this.metrics.droppedFrames += dropped;
+        this.pendingDiscontinuity = true;
+        this.#note(`dropped ${dropped} frames of catch-up audio`);
+      }
+    }
     const view = new Int16Array(memory.buffer, this.scratchPointer, this.chunkFrames * 2);
     let posted = 0;
     let framesPosted = 0;
     for (let chunk = 0; chunk < maxChunks; chunk += 1) {
-      const available = exports.dune_rt_audio_available();
+      if (this.backlogFrames() >= this.targetFrames) break;
+      available = exports.dune_rt_audio_available();
       if (!available) break;
       const want = Math.min(available, this.chunkFrames);
       const count = exports.dune_rt_audio_pop(this.scratchPointer, want);
@@ -361,20 +449,72 @@ export class DuneAudio {
       }
       this.metrics.samples += count * 2;
       this.metrics.frames += count;
+      this.postedFrames += count;
       // Debug/analyser hook: when a page sets __DUNE_AUDIO_CAPTURE__, keep the
       // exact PCM posted to the worklet so tests can look for clicks/dropouts.
       const capture = globalThis.__DUNE_AUDIO_CAPTURE__;
       if (Array.isArray(capture) && capture.length < (globalThis.__DUNE_AUDIO_CAPTURE_LIMIT__ || 64)) capture.push(pcm.slice());
+      const discontinuity = this.pendingDiscontinuity;
+      this.pendingDiscontinuity = false;
+      this.node.port.postMessage({ type: 'pcm', interleaved: pcm, discontinuity }, [pcm.buffer]);
       framesPosted += count;
       posted += 1;
-      this.node.port.postMessage({ type: 'pcm', interleaved: pcm }, [pcm.buffer]);
     }
     this.metrics.posts += posted;
     if (posted) {
       const raw = this.host.exports.dune_rt_audio_peak?.() ?? 0;
       if (raw > this.metrics.devicePeak) this.metrics.devicePeak = raw;
     }
+    this.#adaptTarget();
+    this.#adaptFrameCushion();
     return framesPosted;
+  }
+
+  /** Keep the ring bounded while the device is not consuming (turbo/suspend). */
+  #discardProduced(maxChunks = 8) {
+    const exports = this.host?.exports;
+    if (!exports || typeof exports.dune_rt_audio_pop !== 'function') return 0;
+    let drained = 0;
+    for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+      const available = exports.dune_rt_audio_available();
+      if (!available) break;
+      const count = exports.dune_rt_audio_pop(this.scratchPointer, Math.min(available, this.chunkFrames));
+      if (!count) break;
+      drained += count;
+    }
+    if (drained) {
+      this.metrics.droppedFrames += drained;
+      this.pendingDiscontinuity = true;
+    }
+    return drained;
+  }
+
+  /** Post a host-side one-shot effect (captured button cue) to the worklet.
+   *  The worklet mixes it into the running output immediately; it does not
+   *  wait behind the PCM queue, which is what keeps button feedback in sync. */
+  playSfx(interleaved, { gain = 1 } = {}) {
+    if (!this.enabled || !this.node || !interleaved?.length) return false;
+    const pcm = interleaved instanceof Int16Array ? interleaved : new Int16Array(interleaved);
+    try {
+      const copy = pcm.slice();
+      this.node.port.postMessage({ type: 'sfx', interleaved: copy, gain }, [copy.buffer]);
+      return true;
+    } catch { /* audio optional */ }
+    return false;
+  }
+
+  /** Store/replace the captured native UI cue used by playSfx(). */
+  setSfxSample(interleaved, { gain = 1 } = {}) {
+    if (!interleaved || !interleaved.length) {
+      this.sfx = { sample: null, gain: 1 };
+      return false;
+    }
+    this.sfx = { sample: interleaved instanceof Int16Array ? interleaved.slice() : new Int16Array(interleaved), gain };
+    return true;
+  }
+
+  get hasSfx() {
+    return Boolean(this.sfx.sample?.length);
   }
 
   /* --------------------------------------------------------- presentation -- */
@@ -400,109 +540,74 @@ export class DuneAudio {
 
   #cancelUnmute() {
     if (this.unmuteTimer) { clearTimeout(this.unmuteTimer); this.unmuteTimer = 0; }
-  }
-
-  /**
-   * Fade back in once the worklet has re-primed its ring after a flush/turbo.
-   * Frames are counted by the worklet's own 'stats' messages; the timeout is a
-   * fallback for devices that report seldom.
-   */
-  #scheduleUnmute() {
-    if (!this.enabled || this.turbo) return;
-    this.#cancelUnmute();
-    const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    // Resume the output as soon as the ring has enough data for the worklet to
-    // play cleanly (the worklet still primes 4800 frames itself; the first part
-    // of the fade-in is inaudible, so this can be short). The old 4800/320 ms
-    // wait left the freshly revealed screen silent for 100-740 ms — measured as
-    // the dominant "sound hiccups when switching screens" artifact.
-    const PRIME_FRAMES = 1600; // ~33 ms of audio, was 4800 (~100 ms)
-    const tick = () => {
-      if (!this.enabled || this.turbo) { this.unmuteTimer = 0; return; }
-      const queued = this.workletStats.queued || 0;
-      const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started;
-      if (queued >= PRIME_FRAMES || elapsed >= 120) {
-        this.unmuteTimer = 0;
-        this.#applyGain(1, 0.06);
-        return;
-      }
-      this.unmuteTimer = setTimeout(tick, 20);
-    };
-    this.unmuteTimer = setTimeout(tick, 20);
+    if (this.muteTimer) { clearTimeout(this.muteTimer); this.muteTimer = 0; }
   }
 
   /**
    * Host fast-forward state (transitions run at timeScale > 1 behind the black
    * fade). While on: duck the device output and stop posting PCM so the
-   * sped-up stream is never heard and the worklet ring cannot overflow. On
-   * exit: flush whatever was produced, then fade in once the ring re-primes.
+   * sped-up stream is never heard and the ring cannot overflow. On exit: flush
+   * whatever was produced, then fade in once the ring re-primes.
    */
   setTurbo(enabled) {
     const on = !!enabled;
     if (on === this.turbo) return;
     this.turbo = on;
     if (!this.enabled) return;
-    // Tell the worklet that the coming queue starvation is intended silence:
-    // it drains the ring under the fade but does not count an underrun (the
-    // old flush-while-primed timing produced stray fade gaps that the player
-    // could hear as a hiccup on transitions under CPU throttling).
-    try { this.node?.port.postMessage({ type: 'muted', value: on }); } catch { /* audio optional */ }
+    this.#cancelUnmute();
     if (on) {
-      this.#cancelUnmute();
       // Fade over ~120 ms while the 240 ms transition curtain turns black: the
-      // player hears a musical fade-out instead of a hard cut, and the flush
-      // below happens when the gain is already ~0 (no click). While the fade
-      // runs the ring absorbs the small amount of fast-forwarded PCM.
+      // player hears a musical fade-out instead of a hard cut. The worklet is
+      // only told that starvation is intended AFTER that fade: muting it now
+      // would drop the ring on the next quantum and cut the music hard.
       this.#applyGain(0, 0.12);
-      setTimeout(() => {
+      this.muteTimer = setTimeout(() => {
+        this.muteTimer = 0;
         if (!this.turbo || !this.enabled) return;
-        // Drop the ring once the duck ramp has covered the cut: an empty,
-        // unprimed worklet then idles silently instead of counting underruns
-        // while the host discards the fast-forwarded PCM.
-        this.flush({ smooth: false });
-        this.#applyGain(0, 0);
+        try { this.node?.port.postMessage({ type: 'muted', value: true }); } catch { /* audio optional */ }
       }, 150);
-    } else {
-      this.flush({ smooth: false });
-      this.#applyGain(0, 0);
-      this.#scheduleUnmute();
+      return;
     }
+    // Leaving turbo: the worklet's ring contains fast-forwarded garbage (if
+    // any). Drop it silently, rebuild the cushion, then fade the device output
+    // back in over 60 ms; the worklet itself fades in on re-prime.
+    this.#cancelUnmute();
+    this.flush({ smooth: false });
+    try { this.node?.port.postMessage({ type: 'muted', value: false }); } catch { /* audio optional */ }
+    this.#applyGain(0, 0);
+    this.unmuteTimer = setTimeout(() => {
+      this.unmuteTimer = 0;
+      if (this.turbo || !this.enabled) return;
+      this.#applyGain(1, 0.06);
+    }, 34);
   }
 
-  /** Drop PCM produced while fast-forwarding without posting it to the device. */
-  #discardProduced(maxChunks = 16) {
-    const exports = this.host?.exports;
-    if (!exports || typeof exports.dune_rt_audio_pop !== 'function') return 0;
-    let drained = 0;
-    for (let chunk = 0; chunk < maxChunks; chunk += 1) {
-      const available = exports.dune_rt_audio_available();
-      if (!available) break;
-      const want = Math.min(available, this.chunkFrames);
-      const count = exports.dune_rt_audio_pop(this.scratchPointer, want);
-      if (!count) break;
-      drained += count;
-    }
-    return drained;
-  }
-
+  /** Drop queued audio.  Used on save load, visibility and pause transitions. */
   flush({ smooth = true } = {}) {
-    if (this.node) this.node.port.postMessage({ type: 'flush' });
-    // The worklet resets its ring on 'flush', but the host's cached queue depth
-    // only changes when the next 'stats' message arrives. Keeping the old value
-    // (often the full ring) makes pump() believe the device is still behind and
-    // it stops posting PCM forever: audio died after save/load and after pause.
+    if (this.node) {
+      try { this.node.port.postMessage({ type: 'flush' }); } catch { /* audio optional */ }
+    }
+    // Both rings are empty now; resynchronise the backlog accounting with the
+    // worklet's last report so pump() keeps posting (a stale full-queue value
+    // used to stop the host forever: audio died after save/load and pause).
+    this.postedFrames = Math.max(0, this.workletStats.receivedFrames || 0);
     this.workletStats.queued = 0;
+    this.workletStats.primed = false;
+    this.pendingDiscontinuity = true;
     const exports = this.host?.exports;
     if (exports && typeof exports.dune_rt_audio_reset === 'function') {
       try { exports.dune_rt_audio_reset(); } catch { /* ignore */ }
     }
-    // Never cut a full buffer with a hard edge: duck, flush, fade back in. The
-    // turbo path handles its own unmute after re-priming.
-    if (smooth && this.enabled && !this.turbo && this.outputGain) {
-      this.#cancelUnmute();
-      this.#applyGain(0, 0.02);
-      this.#scheduleUnmute();
-    }
+    if (!smooth || !this.enabled || this.turbo || !this.outputGain) return;
+    // Duck for ~40 ms while the worklet re-primes, then fade back in: no hard
+    // edge, no audible click at the flush point.
+    this.#cancelUnmute();
+    this.#applyGain(0, 0.02);
+    this.unmuteTimer = setTimeout(() => {
+      this.unmuteTimer = 0;
+      if (!this.enabled || this.turbo || this.suspended) return;
+      this.#applyGain(1, 0.06);
+    }, 60);
   }
 
   resetPeak() {
@@ -513,29 +618,68 @@ export class DuneAudio {
     }
   }
 
-  #adaptJitterBuffer() {
+  /* ---------------------------------------------------- adaptive cushion -- */
+
+  /** Grow the target only on real underruns, bounded; shrink it back when the
+   *  device has been healthy for a while.  The old bridge raised an unbounded
+   *  high-water mark (up to 512 ms) and kept it for 20 s, which is exactly the
+   *  "sound suddenly starts lagging" symptom. */
+  #adaptTarget() {
+    const stats = this.workletStats;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const underruns = this.workletStats.underruns || 0;
+    const underruns = stats.underruns || 0;
     if (underruns > this.lastUnderruns) {
       this.lastUnderruns = underruns;
-      // One bump per ~1 s, at most +0.34 s of cushion: enough for a phone that
-      // stalls during a screen paint, without pushing the steady-state latency
-      // to something the player would notice on a healthy device.
-      if (now - this.lastBufferBumpAt > 1000) {
-        this.lastBufferBumpAt = now;
-        this.underrunStreak += 1;
-        const cap = Math.min(24576, (this.chunkFrames * 12) + 1024);
-        const next = Math.round(this.highWaterFrames * 1.5);
-        if (next > this.highWaterFrames && next <= cap) {
-          this.highWaterFrames = next;
-          this.#note(`jitter buffer raised to ${this.highWaterFrames} frames after underruns`);
+      this.lastUnderrunAt = now;
+      if (now - this.lastTargetBumpAt > 800) {
+        this.lastTargetBumpAt = now;
+        const next = Math.min(this.maxTargetFrames, Math.max(this.targetFrames + 1024, Math.round(this.targetFrames * 1.25)));
+        if (next > this.targetFrames) {
+          this.targetFrames = next;
+          try { this.node?.port.postMessage({ type: 'target', frames: next }); } catch { /* ignore */ }
+          this.#note(`cushion raised to ${next} frames after underruns`);
         }
       }
-    } else if (this.underrunStreak > 0 && now - this.lastBufferBumpAt > 20000) {
-      // Device got healthy again: walk the extra latency back down slowly.
-      this.underrunStreak = 0;
-      this.highWaterFrames = this.chunkFrames * 4 + 1024;
-      this.#note('jitter buffer back to the low-latency default');
+    } else if (this.targetFrames > this.baseTargetFrames && now - this.lastUnderrunAt > 15000 && now - this.lastTargetDropAt > 4000) {
+      this.lastTargetDropAt = now;
+      const next = Math.max(this.baseTargetFrames, this.targetFrames - 512);
+      if (next < this.targetFrames) {
+        this.targetFrames = next;
+        try { this.node?.port.postMessage({ type: 'target', frames: next }); } catch { /* ignore */ }
+        this.#note(`cushion back to ${next} frames`);
+      }
+    }
+    if ((stats.overflowFrames || 0) > this.lastDropFrames) {
+      this.lastDropFrames = stats.overflowFrames;
+      this.#note(`worklet overflow ${stats.overflowFrames} frames`);
+    }
+  }
+
+  /** Size the cushion for the real frame interval.  On a healthy 60 Hz display
+   *  this keeps the low-latency base target; on a throttled/phone frame that
+   *  takes 35-60 ms it raises the cushion to one frame + a chunk *before* the
+   *  worklet starves, instead of waiting for an audible underrun. */
+  #adaptFrameCushion() {
+    if (!this.frameGapMs) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const frame = this.frameGapMs;
+    if (frame > 24) {
+      const desired = Math.min(this.maxTargetFrames,
+        Math.max(this.baseTargetFrames, Math.ceil((frame * 1.25 * AUDIO_RATE) / 1000) + this.chunkFrames));
+      if (desired > this.targetFrames && now - this.lastFrameBumpAt > 400) {
+        this.lastFrameBumpAt = now;
+        this.targetFrames = desired;
+        try { this.node?.port.postMessage({ type: 'target', frames: desired }); } catch { /* ignore */ }
+        this.#note(`cushion ${desired} frames for a ${Math.round(frame)} ms frame`);
+      }
+    } else if (frame < 20 && this.targetFrames > this.baseTargetFrames
+      && now - this.lastUnderrunAt > 10000 && now - this.lastFrameDropAt > 2000) {
+      this.lastFrameDropAt = now;
+      const next = Math.max(this.baseTargetFrames, this.targetFrames - 512);
+      if (next < this.targetFrames) {
+        this.targetFrames = next;
+        try { this.node?.port.postMessage({ type: 'target', frames: next }); } catch { /* ignore */ }
+      }
     }
   }
 
@@ -548,21 +692,33 @@ export class DuneAudio {
     }
     if (message.type === 'stats') {
       this.workletStats = {
-        frames: message.frames,
-        underruns: message.underruns,
-        overflow: message.overflow ?? 0,
+        frames: message.outputFrames,
+        receivedFrames: message.receivedFrames,
+        consumedFrames: message.consumedFrames,
         queued: message.queued,
+        targetFrames: message.targetFrames,
+        underruns: message.underruns,
+        underrunFrames: message.underrunFrames,
+        overflowFrames: message.overflowFrames,
+        overflow: message.overflowFrames, // legacy alias used by phone-presentation
+        sfxEvents: message.sfxEvents ?? 0,
+        sfxFrames: message.sfxFrames ?? 0,
+        flushes: message.flushes,
+        primed: message.primed,
+        muted: message.muted,
+        rateAdjust: message.rateAdjust,
         sampleRate: message.sampleRate,
+        sourceRate: message.sourceRate,
       };
-      this.#adaptJitterBuffer();
+      this.#adaptTarget();
     }
   }
 
   /**
    * True when the native game produced audible PCM very recently. Transition
    * fast-forward uses this: a screen change that carries a playing music track
-   * (home <-> options) must not be ducked, while silent stretches (pause, intro
-   * catch-up) can still be boosted without an audible music cut.
+   * must not be ducked, while silent stretches (pause, intro catch-up) can
+   * still be boosted without an audible music cut.
    */
   audibleRecently(windowMs = 450) {
     if (!this.recentAudioAt) return false;
@@ -576,6 +732,7 @@ export class DuneAudio {
     const samples = this.metrics.samples;
     const rms = samples ? Math.sqrt(this.metrics.sumSquares / samples) : 0;
     const exports = this.host?.exports;
+    const backlog = this.backlogFrames();
     return {
       supported: this.supported,
       reason: this.reason,
@@ -596,6 +753,16 @@ export class DuneAudio {
       runtimeAvailable: typeof exports?.dune_rt_audio_available === 'function'
         ? exports.dune_rt_audio_available()
         : 0,
+      // Latency contract telemetry (what the acceptance probe asserts on).
+      queueFrames: backlog,
+      targetFrames: this.targetFrames,
+      queueMs: Math.round((backlog * 1000 / AUDIO_RATE) * 10) / 10,
+      latencyMs: Math.round(this.latencyMs() * 10) / 10,
+      droppedFrames: this.metrics.droppedFrames,
+      underruns: this.workletStats.underruns,
+      overflows: this.workletStats.overflowFrames,
+      turbo: this.turbo,
+      hasSfx: this.hasSfx,
       music: this.music,
       sound: this.sound,
       log: this.log.slice(-8),
@@ -604,7 +771,7 @@ export class DuneAudio {
 }
 
 function createMetrics() {
-  return { frames: 0, samples: 0, posts: 0, peak: 0, devicePeak: 0, sumSquares: 0 };
+  return { frames: 0, samples: 0, posts: 0, peak: 0, devicePeak: 0, sumSquares: 0, droppedFrames: 0 };
 }
 
 /** Convenience: attach to a booted DuneHost and enable from a click handler. */

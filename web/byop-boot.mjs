@@ -896,6 +896,39 @@ async function writeCachedFrontendState(romSha, gameSha, bytes) {
   await idbPut(`fixture-frontend-${romSha.slice(0, 16)}-${gameSha.slice(0, 16)}.bin`, bytes);
 }
 
+/* On-device captured button cue (derived from the player's own ROM audio).
+ * Never committed, never uploaded; it just saves the one-time capture per
+ * ROM/core so subsequent launches have instant button feedback immediately. */
+async function readCachedUiCue(romSha, gameSha) {
+  if (!romSha) return null;
+  const key = `ui-cue-${romSha.slice(0, 16)}-${(gameSha || '').slice(0, 16)}.bin`;
+  try {
+    const dir = await cacheDir('legacy', { create: false });
+    const file = await (await dir.getFileHandle(key)).getFile();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > 64) return bytes;
+  } catch { /* fall through to IndexedDB */ }
+  try {
+    const bytes = await idbGet(key);
+    return bytes && bytes.length > 64 ? bytes : null;
+  } catch { return null; }
+}
+
+async function writeCachedUiCue(romSha, gameSha, bytes) {
+  if (!romSha) return;
+  const key = `ui-cue-${romSha.slice(0, 16)}-${(gameSha || '').slice(0, 16)}.bin`;
+  try {
+    const dir = await cacheDir('legacy', { create: true });
+    const handle = await dir.getFileHandle(key, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(bytes);
+    await writable.close();
+  } catch (error) {
+    console.warn('[byop] cannot cache the captured UI cue in OPFS:', error.message);
+  }
+  try { await idbPut(key, bytes); } catch { /* IndexedDB may be unavailable */ }
+}
+
 /* ---------------------------------------------- IndexedDB fallback cache -- */
 // WebKit/iOS can expose OPFS but fail every write with UnknownError. IndexedDB
 // is a second, widely available cache so those devices do not rebuild forever.
@@ -1325,6 +1358,8 @@ function installMapBorder(host) {
 function attachFacade(Module, host) {
   if (!Module || Module.__byopAttached) return Module;
   Module.__byopAttached = true;
+  host.uiModule = Module;
+  try { host.__setupUiCue?.(); } catch { /* the captured cue is optional */ }
   const exports = host.exports;
   for (const name of Object.keys(exports)) {
     if (!name.startsWith('dune_')) continue;
@@ -1668,9 +1703,43 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       return { music: 100, sound: 100 };
     };
     const initialLevels = savedAudioLevels();
+    // Instant, consistent button feedback: replay the game's own captured cue
+    // from the AudioWorklet instead of waiting for the next native menu poll.
+    // The capture needs the Module facade (created by the legacy shell) and a
+    // running audio bridge, so the setup is retried from both sides.
+    let uiCue = null;
+    let uiCueStarting = null;
+    const maybeSetupUiCue = () => {
+      if (uiCue || uiCueStarting || !host.audio?.enabled || !host.uiModule || !state.romSha) return;
+      uiCueStarting = (async () => {
+        try {
+          const { UiCue } = await import('./host/ui-cue.mjs');
+          const cue = new UiCue({
+            host,
+            audio: host.audio,
+            module: host.uiModule,
+            exports: host.exports,
+            cache: {
+              load: () => readCachedUiCue(state.romSha, state.gameSha),
+              save: (bytes) => writeCachedUiCue(state.romSha, state.gameSha, bytes),
+            },
+            log: (...args) => console.log('[byop] ui-cue', ...args),
+          });
+          cue.install();
+          await cue.init();
+          uiCue = cue;
+          window.__BYOP_UI_CUE__ = cue;
+          console.log('[byop] ui-cue', cue.ready ? 'ready (instant button feedback)' : 'armed: capturing the native button cue');
+        } catch (error) {
+          console.warn('[byop] ui-cue unavailable:', error.message);
+          uiCueStarting = null;
+        }
+      })();
+    };
+    host.__setupUiCue = maybeSetupUiCue;
     // A gesture already happened (file picker click), so bring up audio once.
     host.audio?.enable?.(initialLevels).then(
-      () => console.log('[byop] audio enabled'),
+      () => { console.log('[byop] audio enabled'); maybeSetupUiCue(); },
       (error) => { console.warn('[byop] audio unavailable:', error.message); if (prewarmedAudioContext?.state === 'closed') prewarmedAudioContext = null; },
     );
     // Chrome/Safari may keep the context suspended when the build took longer
@@ -1685,7 +1754,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       const tryEnable = () => {
         try {
           host.audio?.enable?.(levels).then(
-            () => { audioGestureBusy = false; console.log('[byop] audio enabled after gesture'); },
+            () => { audioGestureBusy = false; console.log('[byop] audio enabled after gesture'); maybeSetupUiCue(); },
             (error) => { audioGestureBusy = false; if (prewarmedAudioContext?.state === 'closed') prewarmedAudioContext = null; console.warn('[byop] audio enable retry failed:', error?.message || error); },
           );
         } catch { audioGestureBusy = false; }
@@ -1718,6 +1787,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       try {
         if (host.audio.context?.state !== 'running') host.audio.resume?.()?.catch?.(() => {});
         host.audio.pump?.();
+        maybeSetupUiCue();
       } catch { /* ignore */ }
     }, 1000);
     window.addEventListener('beforeunload', () => clearInterval(audioWatchdog));

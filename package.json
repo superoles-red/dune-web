@@ -16,7 +16,8 @@
     "test:z80": "python3 -m unittest discover -s tests/wasm_z80",
     "test:audio": "node --test tests/host/audio.test.mjs",
     "accept": "python3 tools/accept.py",
-    "accept:quick": "python3 tools/accept.py --quick"
+    "accept:quick": "python3 tools/accept.py --quick",
+    "test:audio-latency": "node --test tests/host/audio-latency.test.mjs tests/host/ui-cue.test.mjs tests/host/host-clock.test.mjs"
   },
   "dependencies": {
     "pyodide": "0.28.3"
