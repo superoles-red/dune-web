@@ -296,8 +296,8 @@ test('bridge: pump() holds the backlog at the target instead of posting everythi
   const fake = makeFakeAudio();
   const previousNode = globalThis.AudioWorkletNode;
   globalThis.AudioWorkletNode = fake.FakeNode;
+  let audio = null;
   try {
-    let audio = null;
     audio = new DuneAudio({
       host: runtime,
       chunkFrames: 1024,
@@ -339,8 +339,8 @@ test('bridge: real underruns raise the cushion only within bounds and it walks b
   const fake = makeFakeAudio();
   const previousNode = globalThis.AudioWorkletNode;
   globalThis.AudioWorkletNode = fake.FakeNode;
+  let audio = null;
   try {
-    let audio = null;
     audio = new DuneAudio({
       host: runtime,
       chunkFrames: 1024,
@@ -390,8 +390,8 @@ test('bridge: flush resynchronises the backlog accounting and turbo drains witho
   const fake = makeFakeAudio();
   const previousNode = globalThis.AudioWorkletNode;
   globalThis.AudioWorkletNode = fake.FakeNode;
+  let audio = null;
   try {
-    let audio = null;
     audio = new DuneAudio({
       host: runtime,
       chunkFrames: 1024,
@@ -424,8 +424,8 @@ test('bridge: captured button cue is posted to the worklet for immediate mixing'
   const fake = makeFakeAudio();
   const previousNode = globalThis.AudioWorkletNode;
   globalThis.AudioWorkletNode = fake.FakeNode;
+  let audio = null;
   try {
-    let audio = null;
     audio = new DuneAudio({
       host: runtime,
       chunkFrames: 512,
