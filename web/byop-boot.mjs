@@ -1392,11 +1392,16 @@ function attachFacade(Module, host) {
 function installFetchFixture(fixtureLoader) {
   const original = window.fetch.bind(window);
   let fixturePromise = null;
+  let fixtureBytes = null;
+  // A Response body is single-use. The legacy frontend asks for the main-menu
+  // snapshot more than once (its own startup plus OPTIONS after a fast
+  // pause -> main return), so a second fetch must get a fresh Response over the
+  // same bytes instead of "body stream already read".
   const fixtureResponse = () => {
     if (!fixturePromise) {
-      fixturePromise = Promise.resolve().then(fixtureLoader).then((bytes) => new Response(new Blob([bytes], { type: 'application/octet-stream' }), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }));
+      fixturePromise = Promise.resolve().then(fixtureLoader).then((bytes) => { fixtureBytes = bytes; });
     }
-    return fixturePromise;
+    return fixturePromise.then(() => new Response(new Blob([fixtureBytes], { type: 'application/octet-stream' }), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }));
   };
   // The old site published a few ROM-derived native snapshots (credits/demo)
   // that BYOP must not commit. They are served from the same origin by the old

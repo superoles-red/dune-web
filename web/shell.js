@@ -325,7 +325,7 @@ else (async()=>{try{
  startEngine().catch(e=>{console.warn('Background engine preload failed:',e);startup?.fail();tell(e.message);});
  art=await new NativeArt({storage:browserStorage()}).load({onProgress:state=>startup?.progress(state)});
  await startup?.stylesReady();
- gameUI=new GameInterface({art,Module,storage:browserStorage(),startEngine,isReady:()=>ready,resumeAudio,saveCurrent:saveGame,loadPayload,tell,platform,audioSettings,resolvePointerKind:effectivePointerKind,cancelGesture:()=>{cancelGesture();targetMode.cancel('screen');}});
+ gameUI=new GameInterface({art,Module,storage:browserStorage(),startEngine,isReady:()=>ready,resumeAudio,saveCurrent:saveGame,loadPayload,tell,platform,audioSettings,resolvePointerKind:effectivePointerKind,cancelGesture:()=>{cancelGesture();targetMode.cancel('screen');},resetNative:()=>{try{window.__DUNE_HOST?.boot?.();}catch(error){console.warn('native reset failed',error.message);}}});
  // BYOP diagnostics/test hook only; the legacy code keeps using its own closure.
  window.__DUNE_UI__=gameUI;window.__BYOP_SHELL_STAGE__='ui';
  if(bootstrapPaused){bootstrapPaused=false;Module._dune_web_set_paused?.(0);}

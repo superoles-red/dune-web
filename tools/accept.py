@@ -149,6 +149,10 @@ def build_checks(args):
         ["node", "tests/browser/overscan.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"OVERSCAN_PORT": "4616"}, artifacts=[("overscan", "test-results/overscan")],
         evidence=("overscan.json", "01-left.png", "02-right.png", "03-top.png", "04-bottom.png"))
+    add("browser-menu-transitions", "Browser: menus/options/pause transitions", ["node", "tests/browser/menu-transitions.mjs"],
+        group="browser", needs=("rom", "bundle", "chrome"),
+        env={"MENU_PORT": "4626"}, artifacts=[("menu-transitions", "test-results/menu-transitions")],
+        evidence=("menu-transitions.json", "02-options.png", "04-pause.png", "06-options-after-pause.png", "08-second-mission.png"))
     add("browser-pause-main", "Browser: fast pause -> main menu",
         ["node", "tests/browser/pause-main.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"PAUSE_MAIN_PORT": "4624"}, artifacts=[("pause-main", "test-results/pause-main")],

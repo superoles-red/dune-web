@@ -30,8 +30,8 @@ const ready=s=>s?.sceneReady===true;
 const isFinale=scene=>scene==='ending'||scene==='credits';
 
 export class GameInterface {
- constructor({art,Module,storage,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture=()=>{},resolvePointerKind=kind=>kind}){
-  Object.assign(this,{art,Module,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture});
+ constructor({art,Module,storage,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture=()=>{},resolvePointerKind=kind=>kind,resetNative=()=>{}}){
+  Object.assign(this,{art,Module,startEngine,isReady,resumeAudio,saveCurrent,loadPayload,tell,platform,audioSettings,cancelGesture,resetNative});
   this.store=new CampaignStore(storage);this.frame=new LiveNativeFrame();this.textFrame=new LiveNativeFrame();this.titleFrame=document.createElement('canvas');this.homeFrame=document.createElement('canvas');this.homeFrameValid=false;this.state={};this.visibleNative={};this.view='home';this.selectedHouse=this.store.progress.lastHouse;
   this.bound=[];this.lastOutcome=0;this.activeRun=null;this.lastNativeKey='';this.lastText='';this.paintKey='';this.busy=false;this.nativeBusy=false;this.frontOrigin=null;this.sequence=0;this.optionViews=new Map();this.pendingScreen=null;this.demoMode=false;this.trainingMode=false;this.coldHomeVideo=true;this.homeVideoStarted=false;this.homeVideoProbeRevision=-1;this.displayed='home';this.waitingForFrame=false;this.updateEpoch=0;
   this.curtain=new ScreenTransition(art);this.dialog=new NativeConfirmation({art,feedback:()=>this.uiSound()});this.building=new BuildingInterface({art,Module,resumeAudio,confirmation:this.dialog,resolvePointerKind});
@@ -305,6 +305,28 @@ export class GameInterface {
     if(!this.loadPayload(payload,true))throw Error('Не удалось открыть главное меню');cold.restored=true;
    }
   }
+  // Fast pause -> main returns to the HTML home without restoring the native
+  // main-menu snapshot, so the machine may still be on the paused mission. The
+  // in-game options route from that state never produces the menu screen and
+  // OPTIONS hung under a black curtain (user report). Reboot the console and
+  // load the main-menu snapshot under the transition curtain, then route.
+  // Only a paused/mission snapshot needs this: boot/title/reset still use the
+  // normal route right below (the whole first boot must not be rebooted).
+  const staleRun=native?.scene==='pause'||native?.scene==='map'||native?.armed===1
+   ||this.state?.activeRunArmed===1;
+  if(staleRun&&!cold.restored){
+   if(!cold.nativeReset){
+    if(this.pendingScreen?.awaitingCover)return 0; // do it behind the curtain
+    this.resetNative();
+    cold.nativeReset=true;
+    return 0;
+   }
+   const payload=this.frontendState();if(!payload)return 0;
+   if(!this.loadPayload(payload,true))throw Error('Не удалось открыть главное меню');
+   cold.restored=true;cold.rebooted=true;
+   return 0;
+  }
+  if(cold.rebooted&&!(native?.scene==='main'||native?.scene==='options'))return 0;
   return route();
  }
  openPause(){if(this.view==='native'&&(this.state.scene==='pause'||this.pendingScreen?.target==='pause'))return;this.requestRoute('pause');}
