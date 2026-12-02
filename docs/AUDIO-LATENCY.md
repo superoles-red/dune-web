@@ -139,23 +139,26 @@ Verified by `tests/browser/audio-no-dip.mjs`: two real button presses while the
 soundtrack plays, sampled at the post-gain device output — **0 ms gap, 0 flushes,
 0 underruns**, output gain stays 1, and the captured button cue plays.
 
-### 4.5 Launch gate (`web/launch-gate.mjs`)
+### 4.5 Tap-to-start: the normal startup screen, frozen until the first touch (`web/byop-boot.mjs`)
 
-The host machine is no longer started as soon as the core is ready.  A full-screen
-title gate (the player's own native title art, `title-complete-without-choices.png`,
-on the dark space backdrop; RU/EN copy; gold "ИГРАТЬ" button) is shown first, and
-the tap that dismisses it runs inside the trusted gesture: `audio.enable()` is
-called synchronously there, the AudioContext is unlocked, and only then does
-`host.start()` begin the original intro — so intro and soundtrack start together
-with sound instead of a suspended/silent context.  Automation
-(`navigator.webdriver`) and `?gate=0` skip it; `?gate=1` forces it.
+The game no longer auto-plays the original intro on load.  The normal startup
+screen (the legacy home over its own title artwork) is shown immediately, but
+the emulated machine is held before it produces its first intro frame.  The
+first real interaction — a tap anywhere on the screen, or a menu button — releases
+the machine; the same trusted gesture calls `audio.enable()`, so the AudioContext
+is unlocked there and the original intro and its music start together, with
+sound.  Menu buttons are not intercepted: they run their normal handler in the
+same gesture (e.g. NEW CAMPAIGN still opens the houses screen).  Automation
+(`navigator.webdriver`) and `?tapstart=0` start immediately (existing tests);
+`?tapstart=1` forces the freeze.
 
-Verified by `tests/browser/launch-gate.mjs`: before the tap the machine is not
-running, audio is disabled and zero native frames have been rendered; after the
-tap the host runs, `AudioContext.state === 'running'`, the worklet is ready, the
-intro produces frames and the shell reaches the home screen; after a reload the
-gate is shown again before anything starts.  Screenshots:
-`test-results/audio-fix/ui/gate-{portrait,landscape}.png`.
+Verified by `tests/browser/tap-to-start.mjs`: before the tap the machine is not
+running, `instructions === 0`, `renderedFrames === 0`, and the normal home screen
+is visible; a tap on the empty area starts the host, enables audio
+(`AudioContext.state === 'running'`) and the intro produces frames (screenshot
+`test-results/audio-fix/ui/tapstart-intro.png`); after a reload the startup screen
+is frozen again; pressing NEW CAMPAIGN while frozen opens the houses screen and
+releases the machine.
 
 ---
 
@@ -201,7 +204,7 @@ Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
   accounting (measured emulation/wall ≈ 1.000 and the old bug >1 %).
 * Browser: `DUNE_ROM=... node --test tests/host/audio.test.mjs`,
   `DUNE_ROM=... node tests/browser/menu-transitions.mjs`,
-  `DUNE_ROM=... node tests/browser/launch-gate.mjs`,
+  `DUNE_ROM=... node tests/browser/tap-to-start.mjs`,
   `DUNE_ROM=... node tests/browser/audio-no-dip.mjs`, plus the rig A/B above.
 
 ---
@@ -210,9 +213,9 @@ Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
 
 * **First-ever session**: the original cue can only be captured when the native
   main menu reaches its input poll (the rig measured the first safe poll at
-  ~36 s of emulated time on a fresh boot; with the launch gate the intro runs
-  after the player's tap and takes about that long, so normal menu navigation
-  usually starts with the cue ready).  Until then HTML-button presses are silent
+  ~36 s of emulated time on a fresh boot; with tap-to-start the intro runs after
+  the player's tap and takes about that long, so normal menu navigation usually
+  starts with the cue ready).  Until then HTML-button presses are silent
   (by design: a queued native cue can otherwise play 30 s later).  Once
   captured, the sample is cached in OPFS and later launches are instant from the
   first press.

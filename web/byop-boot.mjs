@@ -24,6 +24,7 @@ import { extractRomFromZip } from './rom-zip.mjs';
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
 const CACHE_ROOT = 'dune-web';
+const TAPSTART_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
 const IGN_SAVE_BYTES = 140056; // sizeof(DuneSaveState) / DSAV v2 base payload
 const FAST_FORWARD_INSTRUCTIONS = 26_000_000;
 
@@ -1701,31 +1702,47 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       return { music: 100, sound: 100 };
     };
 
-    // Launch gate: hold the machine (no intro, no music, no frames) until the
-    // player taps the title screen.  The tap runs inside the trusted gesture, so
-    // the AudioContext is unlocked there and the original intro + music start
-    // together with sound.  Automation and ?gate=0 skip it.
-    try {
-      const { showLaunchGate } = await import('./launch-gate.mjs');
-      const gateResult = await showLaunchGate({
-        audio: host.audio,
-        levels: savedAudioLevels(),
-        onShow: () => { ui.panel.hidden = true; },
-        log: (...args) => console.log('[byop] gate', ...args),
-      });
-      window.__BYOP_GATE_RESULT__ = gateResult;
-      if (!gateResult.skipped) {
-        const canvasEl = document.getElementById('canvas');
-        if (canvasEl) canvasEl.style.visibility = '';
-        setStatus('boot', 'Запускаем оригинальную игру…');
-      }
-    } catch (error) {
-      console.warn('[byop] launch gate unavailable:', error?.message || error);
-      ui.panel.hidden = false;
-      const canvasEl = document.getElementById('canvas');
-      if (canvasEl) canvasEl.style.visibility = '';
+    // Tap-to-start: keep the normal startup screen (the HTML home over the
+    // native title artwork) but hold the emulated machine, so the original
+    // intro does not play until the player touches the screen.  The first
+    // interaction starts the empty machine on the old startup screen; the same
+    // trusted gesture unlocks the AudioContext, so the intro and its music begin
+    // together with sound.  Menu buttons are not intercepted: their handlers run
+    // in the same gesture and do exactly what they did before.  Automation and
+    // ?tapstart=0 start immediately (tests), ?tapstart=1 forces the freeze.
+    let machineStarted = false;
+    const startMachine = (reason) => {
+      if (machineStarted) return;
+      machineStarted = true;
+      try { host.start(); } catch (error) { console.warn('[byop] host start failed:', error?.message || error); }
+      try { window.__BYOP_TAPSTART__ = { startedAt: performance.now(), reason }; } catch { /* diagnostics only */ }
+      console.log('[byop] machine started after', reason);
+    };
+    const tapStartWanted = (() => {
+      try {
+        const params = new URLSearchParams(location.search);
+        if (params.get('tapstart') === '0') return false;
+        if (params.get('tapstart') === '1') return true;
+      } catch { /* no URL/search support */ }
+      return navigator.webdriver !== true;
+    })();
+    const canvasEl = document.getElementById('canvas');
+    if (canvasEl) canvasEl.style.visibility = '';
+    if (!tapStartWanted) {
+      startMachine('automation');
+    } else {
+      window.__BYOP_TAPSTART__ = { startedAt: null, reason: null };
+      const firstInteraction = (event) => {
+        // Do not consume the event: a menu button's own handler must still run.
+        for (const name of TAPSTART_EVENTS) window.removeEventListener(name, firstInteraction, true);
+        // Unlock AudioContext inside the trusted gesture (iOS requirement) and
+        // release the machine so the original intro starts now.
+        try { host.audio?.enable?.(savedAudioLevels()); } catch { /* audio optional */ }
+        startMachine(`first-${event?.type || 'interaction'}`);
+      };
+      for (const name of TAPSTART_EVENTS) window.addEventListener(name, firstInteraction, true);
+      console.log('[byop] waiting for the first tap to start the intro');
     }
-    host.start();
     // Hairline frame around the playable map rectangle (visible in the
     // overscan strip at the map edges; SPEC docs/specs/audio-ui-indicators.md R7).
     installMapBorder(host);
