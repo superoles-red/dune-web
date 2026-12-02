@@ -127,6 +127,36 @@ Every button then plays that sample from the worklet's mixer
   elsewhere the press is silent instead of scheduling a sound for a later
   screen.
 
+### 4.4 A gesture never cuts the soundtrack (web/host/audio.mjs)
+
+The shell calls `audio.resume()` from **every** gesture (pointerdown, pointerup,
+touchend, click, keydown) to keep iOS's `AudioContext` unlocked.  The bridge used
+to flush the playback ring on every `resume()`, so each tap/touch silently
+dropped up to a hundred milliseconds of music — the "любое звуковое действие
+просаживает музыку" report.  `resume()` now only flushes + fades back in when the
+context was actually suspended/interrupted; a running context is left untouched.
+Verified by `tests/browser/audio-no-dip.mjs`: two real button presses while the
+soundtrack plays, sampled at the post-gain device output — **0 ms gap, 0 flushes,
+0 underruns**, output gain stays 1, and the captured button cue plays.
+
+### 4.5 Launch gate (`web/launch-gate.mjs`)
+
+The host machine is no longer started as soon as the core is ready.  A full-screen
+title gate (the player's own native title art, `title-complete-without-choices.png`,
+on the dark space backdrop; RU/EN copy; gold "ИГРАТЬ" button) is shown first, and
+the tap that dismisses it runs inside the trusted gesture: `audio.enable()` is
+called synchronously there, the AudioContext is unlocked, and only then does
+`host.start()` begin the original intro — so intro and soundtrack start together
+with sound instead of a suspended/silent context.  Automation
+(`navigator.webdriver`) and `?gate=0` skip it; `?gate=1` forces it.
+
+Verified by `tests/browser/launch-gate.mjs`: before the tap the machine is not
+running, audio is disabled and zero native frames have been rendered; after the
+tap the host runs, `AudioContext.state === 'running'`, the worklet is ready, the
+intro produces frames and the shell reaches the home screen; after a reload the
+gate is shown again before anything starts.  Screenshots:
+`test-results/audio-fix/ui/gate-{portrait,landscape}.png`.
+
 ---
 
 ## 5. Results (candidate build, independent rig)
@@ -170,18 +200,22 @@ Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
 * `node --test tests/host/host-clock.test.mjs` — host frame-loop clock
   accounting (measured emulation/wall ≈ 1.000 and the old bug >1 %).
 * Browser: `DUNE_ROM=... node --test tests/host/audio.test.mjs`,
-  `node tests/browser/menu-transitions.mjs`, plus the rig A/B above.
+  `DUNE_ROM=... node tests/browser/menu-transitions.mjs`,
+  `DUNE_ROM=... node tests/browser/launch-gate.mjs`,
+  `DUNE_ROM=... node tests/browser/audio-no-dip.mjs`, plus the rig A/B above.
 
 ---
 
 ## 6. Known limitations
 
 * **First-ever session**: the original cue can only be captured when the native
-  main menu reaches its input poll (a few seconds into the intro; the rig
-  measured the first safe poll at ~36 s of emulated time on a fresh boot).
-  Until then HTML-button presses are silent (by design: a queued native cue can
-  otherwise play 30 s later).  Once captured, the sample is cached in OPFS and
-  later launches are instant from the first press.
+  main menu reaches its input poll (the rig measured the first safe poll at
+  ~36 s of emulated time on a fresh boot; with the launch gate the intro runs
+  after the player's tap and takes about that long, so normal menu navigation
+  usually starts with the cue ready).  Until then HTML-button presses are silent
+  (by design: a queued native cue can otherwise play 30 s later).  Once
+  captured, the sample is cached in OPFS and later launches are instant from the
+  first press.
 * Capture needs one native menu cue: if the player disabled SOUND in the game's
   native options, or uses an unknown ROM revision whose menu never exposes a
   clean cue, the code keeps the prompt-poll fallback (and gives up after 6
