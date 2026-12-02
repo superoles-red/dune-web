@@ -7,7 +7,7 @@
 > Если отчёта нет, статус требования — «не проверено», а не «OK».
 
 Живой сайт: https://superoles-red.github.io/dune-web/
-Последний проверенный деплой: `44084b6` (build `a486fd891d94`, runtime `62ef6a3a…`).
+Последний проверенный деплой: `68fc367` (build `bfad5bc7a781`, runtime `62ef6a3a…`).
 Живой сайт проверен после деплоя: `tests/browser/phone-presentation.mjs`
 (`PHONE_URL=…` → PHONE PRESENTATION OK: HTML-переходы не глушат музыку, пауза
 возвращает звук и тот же вид карты), `tests/browser/overscan.mjs`
@@ -17,12 +17,14 @@
 не глушат музыку (min gain 1.0), на нативной заставке после options нет наших
 благодарностей, UPDATE GAME сообщает «последняя версия» без перезагрузки) и
 `tests/browser/webkit-legacy.mjs` (`LEGACY_URL=…` → WEBKIT-LEGACY OK).
-Приёмка на чистом дереве: run `20261201T152032Z-44084b6` — **ACCEPTED**
-(21 проверка + визуал 13/13, baseline bootstrap v3). Дополнительно на живом
+Приёмка на чистом дереве: run `20261202T024234Z-68fc367` — **ACCEPTED**
+(22 проверки + визуал 13/13, baseline bootstrap v3). Дополнительно на живом
 деплое: `browser-screens` — SUPPORT открывает ровно
 `https://boosty.to/classicgamesports` (лог `test-results/live15/live-screens.log`);
 `browser-pause-main` — выход из паузы в главное меню за 307 мс
-(`test-results/live16/pause-main.json`). Дополнительно на живом
+(`test-results/live16/pause-main.json`); `browser-menu-transitions` — весь маршрут
+home/OPTIONS/пауза/пауза→главное→OPTIONS без зависаний, OPTIONS после быстрого
+главного 2015 мс (`test-results/live17/menu-transitions.json`). Дополнительно на живом
 деплое прогнан `tests/browser/onboarding.mjs` (ONBOARD_URL): обязательный экран
 установки с пошаговой инструкцией, About, RU/EN, упрощённая карточка (название и
 «SEGA»), отдельный экран «Где взять файл игры» в стиле тетриса (два запроса с
