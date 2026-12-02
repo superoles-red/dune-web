@@ -344,14 +344,24 @@ export class DuneAudio {
 
   async resume() {
     if (!this.enabled) return;
+    // The shell calls resume() on EVERY gesture (pointerdown/touch/click/...)
+    // to keep iOS's AudioContext unlocked.  If the context was already running
+    // there is nothing to restore: flushing here dropped the playback ring and
+    // the player heard the music dip on every tap ("провал в музыке при каждом
+    // действии").  Only a real suspension/interruption needs the stale-ring
+    // flush + fade-in.
+    const context = this.context;
+    const wasStopped = this.suspended || !context || context.state !== 'running';
     this.suspended = false;
     this.#applyAudioSession();
     await this.#resume();
-    // Anything produced while the device clock was stopped is stale by an
-    // arbitrary amount: drop it and rebuild the low-latency cushion.
-    this.flush({ smooth: false });
-    this.#cancelUnmute();
-    this.#applyGain(1, 0.06);
+    if (wasStopped) {
+      // Anything produced while the device clock was stopped is stale by an
+      // arbitrary amount: drop it and rebuild the low-latency cushion.
+      this.flush({ smooth: false });
+      this.#cancelUnmute();
+      this.#applyGain(1, 0.06);
+    }
     this.#startPumpTimer();
   }
 

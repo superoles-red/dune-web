@@ -445,3 +445,40 @@ test('bridge: captured button cue is posted to the worklet for immediate mixing'
     globalThis.AudioWorkletNode = previousNode;
   }
 });
+
+test('bridge: resume() on a running context must not flush the playback ring', async () => {
+  // The shell calls audio.resume() from every gesture to keep iOS unlocked.
+  // Flushing there dropped the ring on every tap and was audible as a music dip.
+  const { DuneAudio } = await import(path.join(ROOT, 'web/host/audio.mjs'));
+  const runtime = makeFakeRuntime();
+  const fake = makeFakeAudio();
+  const previousNode = globalThis.AudioWorkletNode;
+  globalThis.AudioWorkletNode = fake.FakeNode;
+  let audio = null;
+  try {
+    audio = new DuneAudio({
+      host: runtime,
+      chunkFrames: 1024,
+      targetFrames: 2048,
+      audioContextFactory: () => new fake.FakeContext(),
+    });
+    await audio.enable();
+    const flushCount = () => fake.posts.filter((message) => message.type === 'flush').length;
+    const before = flushCount();
+    await audio.resume();
+    await audio.resume();
+    await audio.resume();
+    assert.equal(flushCount(), before, 'a running context must not be flushed by resume()');
+    assert.equal(audio.enabled, true);
+    assert.equal(audio.suspended, false);
+
+    // A real suspension still needs the stale-ring flush and the fade back in.
+    await audio.suspend();
+    assert.equal(audio.suspended, true);
+    await audio.resume();
+    assert.equal(flushCount(), before + 1, 'returning from a suspended context flushes once');
+  } finally {
+    try { await audio?.disable(); } catch { /* already closed */ }
+    globalThis.AudioWorkletNode = previousNode;
+  }
+});

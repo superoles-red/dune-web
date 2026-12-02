@@ -1637,6 +1637,8 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     if (!saved && gameBytes && gameBytes.length > 1024) idbPut(`core-${state.romSha}`, gameBytes);
 
     const host = await bootHost(romBytes, gameBytes);
+    window.__DUNE_HOST = host;
+    window.__BYOP_HOST__ = host;
     // Reuse the AudioContext that the first real gesture unlocked (the ROM
     // pick happens before the long in-browser build). A context created after
     // the build, outside the activation window, stays suspended on Safari/iOS
@@ -1687,10 +1689,6 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       } catch (error) { console.warn('[byop] world-raster frame unavailable:', error.message); }
     }
     host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
-    host.start();
-    // Hairline frame around the playable map rectangle (visible in the
-    // overscan strip at the map edges; SPEC docs/specs/audio-ui-indicators.md R7).
-    installMapBorder(host);
 
     // Respect the player's saved MUSIC/SOUND levels instead of forcing 100%.
     const savedAudioLevels = () => {
@@ -1702,6 +1700,36 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       } catch { /* ignore */ }
       return { music: 100, sound: 100 };
     };
+
+    // Launch gate: hold the machine (no intro, no music, no frames) until the
+    // player taps the title screen.  The tap runs inside the trusted gesture, so
+    // the AudioContext is unlocked there and the original intro + music start
+    // together with sound.  Automation and ?gate=0 skip it.
+    try {
+      const { showLaunchGate } = await import('./launch-gate.mjs');
+      const gateResult = await showLaunchGate({
+        audio: host.audio,
+        levels: savedAudioLevels(),
+        onShow: () => { ui.panel.hidden = true; },
+        log: (...args) => console.log('[byop] gate', ...args),
+      });
+      window.__BYOP_GATE_RESULT__ = gateResult;
+      if (!gateResult.skipped) {
+        const canvasEl = document.getElementById('canvas');
+        if (canvasEl) canvasEl.style.visibility = '';
+        setStatus('boot', 'Запускаем оригинальную игру…');
+      }
+    } catch (error) {
+      console.warn('[byop] launch gate unavailable:', error?.message || error);
+      ui.panel.hidden = false;
+      const canvasEl = document.getElementById('canvas');
+      if (canvasEl) canvasEl.style.visibility = '';
+    }
+    host.start();
+    // Hairline frame around the playable map rectangle (visible in the
+    // overscan strip at the map edges; SPEC docs/specs/audio-ui-indicators.md R7).
+    installMapBorder(host);
+
     const initialLevels = savedAudioLevels();
     // Instant, consistent button feedback: replay the game's own captured cue
     // from the AudioWorklet instead of waiting for the next native menu poll.
