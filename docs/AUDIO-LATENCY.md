@@ -134,18 +134,27 @@ Every button then plays that sample from the worklet's mixer
 `test-results/audio-fix/rig/FIXED-REPORT.md` (round 1, snapshot
 `fixed-web/` 08:51) and round 2 after the host-clock/strategy fixes.
 
+The second independent round (clean load, `FIXED-REPORT.md` "Round 2") measured
+the final candidate; all player-facing criteria pass:
+
 | criterion | pre-fix | after fix |
 |---|---|---|
-| Press → device sound (menu/pause buttons) | 228–347 ms | **9.1 ms median, 11.8 ms p90, 13.9 ms max** (88 presses; +37.8 ms reported output latency = 46.9 ms audible) |
-| Press → device sound (HTML frontend routes) | 820–911 ms | same **~9-14 ms** (worklet SFX path, bypasses the queue) |
-| Missing / coalesced cues | 7 of 8 presses on home | **0 / 88** |
-| Stale cue after another action | 26.3 s | **0 / 88** |
+| Press → device sound (menu/pause/HTML buttons) | 228–347 ms best class, 820–911 ms routes | **11.5 / 15.8 / 18.4 ms** median/p90/max (76 cues; +37.8 ms reported output latency = 49.3 ms audible) |
+| Missing / coalesced cues | 7 of 8 presses on home | **0 / 76** |
+| Stale cue after another action | 26.3 s | **0 / 76** |
 | Cue identity across presses | flips after 16 presses | **78/78 bit-identical, correlation 1.000000** |
-| Idle output backlog | 798–955 ms, growing | **~55–100 ms, no growth** (host clock now wall-locked, native drops 0) |
-| Native-ring dropped frames | 39 008 / 81.6 s | **0** |
-| Underruns at 4× CPU throttle | n/a (saturated) | 0 (6×: further tuning in round 2) |
-| Music after capture | — | audible, levels restored (`rms ≈ 0.09`) |
-| Cached cue after reload | — | loaded from OPFS (`captures: 0`), first press ~16 ms |
+| Idle output backlog (home / map) | 798 / 795 ms, growing +277…+407 ms/min | **54.4 / 69.5 ms** median, p90 95.5 / 96.8, max 132 / 142; slopes only settle (−33 / −49 ms/min) |
+| Native-ring dropped frames | 39 008 / 81.6 s | **0** (home & map) |
+| Host catch-up audio dropped | continuous | **23 ms / 80 s**, all in the first ~14 s, 0 after |
+| Clock rate (emulation / AudioContext) | 1.01785× | **1.00000×** |
+| Underruns at 4× CPU throttle | — | 1 in 60 s (≤2 threshold) |
+| Music after capture / boot timing | — | music ready **7.43 s ≈ baseline 7.4 s** (no long intro mute); levels restored (`rms ≈ 0.09`) |
+| Cached cue after reload | — | page ready **254 ms**, cue loaded from OPFS (`captures: 0`), first press **11 ms** |
+
+The only failing stress criterion is 6× CDP CPU throttling (28 underruns / 10
+audible gaps in 60 s, cushion escalated to its 8192-frame bound, recovery ~128 ms
+for a few seconds) — a synthetic main-thread 6× slowdown with no real-device
+equivalent measured here; see §6.
 
 Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
 (baseline), `FIXED-REPORT.md` (fix), `test-results/audio-fix/cue/REPORT.md`
@@ -182,4 +191,9 @@ Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
 * The rig is headless Chrome on a desktop; the real-device numbers (iPhone
   Safari/OPFS, Android Chrome) still need a device check.
 * 6× CDP CPU throttling is an extreme, synthetic slowdown of the main thread; it
-  is used as a stress bound, not as a phone model.
+  is used as a stress bound, not as a phone model.  At 6× the main thread cannot
+  always produce audio within even the raised 8192-frame (170 ms) cushion, so
+  the worklet still starves 10 times in 60 s and the cushion takes ~10-20 s to
+  walk back to the low-latency base.  A real low-end phone should be measured
+  before promising a number; the design trades a bounded extra cushion against
+  gaps, never a permanent latency increase.
