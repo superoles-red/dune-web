@@ -1,5 +1,6 @@
 // Host UI text only. Native prices, orders and campaign data remain unchanged.
 export const UI_RU={
+ 'INTRO':'ЗАСТАВКА','REPLAY THE ORIGINAL INTRO':'ПРОИГРАТЬ ЗАСТАВКУ ЗАНОВО',
  'FULL SCREEN':'ПОЛНЫЙ ЭКРАН','EXIT FULL SCREEN':'ОКОННЫЙ РЕЖИМ','FILES & OFFLINE':'ФАЙЛЫ И ОФЛАЙН',
  'COULD NOT SAVE. UPDATE CANCELLED.':'НЕ УДАЛОСЬ СОХРАНИТЬ ИГРУ. ОБНОВЛЕНИЕ ОТМЕНЕНО.',
  'DOWNLOAD SAVE':'СКАЧАТЬ СЕЙВ','LOAD SAVE FILE':'ЗАГРУЗИТЬ СЕЙВ','LOAD SAVE FILE?':'ЗАГРУЗИТЬ СЕЙВ?','LOAD':'ЗАГРУЗИТЬ',

@@ -63,6 +63,7 @@ export class GameInterface {
   if(this.view==='languages')this.showLanguages();
   if(this.view==='platform')this.showPlatform();
   if(this.view==='controls')this.showControls(this.controlsMode);
+  if(this.replayIntroButton)this.mountReplayIntro();
  }
  async toggleFullscreen(){
   try{const result=await this.platform.fullscreen();if(result==='apple-help')this.tell(this.art.displayText('ON IPHONE: SHARE > ADD TO HOME SCREEN > OPEN AS WEB APP.'));else if(result==='unsupported')this.tell(this.art.displayText('FULL SCREEN IS NOT AVAILABLE IN THIS BROWSER.'));}
@@ -175,8 +176,53 @@ export class GameInterface {
   if(slot||this.store.legacy())this.button('CONTINUE',()=>this.confirmContinue(slot),{id:'continue-campaign',ariaLabel:'Продолжить игру'});
   this.button('NEW CAMPAIGN',()=>this.front(()=>this.showHouses()),{id:'new-campaign',ariaLabel:'Выбрать фракцию и миссию'});
   this.button('OPTIONS',()=>this.openOptions(),{id:'open-options',ariaLabel:'Настройки'});
+  this.mountReplayIntro();
   this.refreshPlatform();
  }
+ mountReplayIntro(){
+  let button=this.replayIntroButton;
+  if(!button){
+   button=this.replayIntroButton=document.createElement('button');
+   button.type='button';button.id='replay-intro';button.className='intro-replay';
+   button.addEventListener('click',event=>{event.stopPropagation();this.replayIntro();});
+  }
+  const label=this.art.displayText?.('INTRO')||'INTRO';
+  button.innerHTML='<span class="intro-replay-icon" aria-hidden="true">▶</span><span class="intro-replay-label"></span>';
+  button.querySelector('.intro-replay-label').textContent=this.replayMode?'…':label;
+  button.setAttribute('aria-label',this.art.displayText?.('REPLAY THE ORIGINAL INTRO')||'Replay the original intro');
+  button.disabled=!!this.replayMode;
+  if(button.parentNode!==this.hero)this.hero.append(button);
+ }
+ replayIntro(){
+  if(this.replaying||this.busy||this.replayMode||this.dialog?.active||this.curtain.active)return;
+  const host=window.__DUNE_HOST;
+  if(!host?.boot||!this.isReady()||this.state.inputReady===false)return;
+  this.replaying=true;
+  try{
+   this.cancelGesture?.();this.building.update({active:false});
+   // Save first (the button lives on the home screen, but be defensive), then
+   // hide the HTML layer: the original intro is shown full screen.
+   this.saveCurrent?.(true);
+   this.replayMode=true;this.view='native';this.displayed='native';this.pendingScreen=null;this.lastNativeKey='';
+   this.element.hidden=true;this.homeSupportButton.hidden=true;this.tutorial?.hide?.();
+   this.curtain.cover({instant:true,loading:false});
+   try{host.audio?.setTurbo?.(false);host.audio?.flush?.();}catch{}
+   host.boot();
+   try{host.audio?.flush?.();const levels=this.audioSettings?.levels;if(levels)host.audio?.setLevels?.(levels.music,levels.sound);}catch{}
+   this.curtain.reveal();
+   clearTimeout(this.replayTimer);
+   this.replayTimer=setTimeout(()=>{
+    this.replayTimer=0;
+    if(!this.replayMode)return;
+    console.warn('[ui] intro replay timed out; showing home');
+    this.replayMode=false;this.element.hidden=false;this.homeSupportButton.hidden=false;
+    if(this.view==='native'){this.view='home';this.showHome();}
+    this.curtain.reveal();
+   },60000);
+  }catch(error){this.tell?.(`Не удалось проиграть заставку: ${error.message}`);this.replayMode=false;this.element.hidden=false;this.showHome();this.curtain.reveal();}
+  finally{this.replaying=false;}
+ }
+
  async openTutorial(){
   if(this.busy||this.pendingScreen||this.curtain.active)return;
   this.tutorialReturn=this.view==='controls'?{view:'controls',mode:this.controlsMode,scene:this.controlsOrigin||'options'}:null;
@@ -249,7 +295,29 @@ export class GameInterface {
   // (verified by browser-pause-main).
   this.fromConfirmation=false;this.activeRun=null;this.resuming=false;this.creditsReplay=false;
   this.demoMode=false;this.trainingMode=false;
+  // The reference build returns to the native main menu, so its theme plays
+  // after leaving pause. The fast HTML-home path used to keep the machine on
+  // the silent pause screen, which left the menu without music. Restore the
+  // native main-menu snapshot behind the fast home screen: the original theme
+  // starts immediately and CONTINUE / NEW CAMPAIGN keep working as before.
+  await this.restoreMainMenuAmbience();
   return this.front(()=>this.showHome());
+ }
+ async restoreMainMenuAmbience(){
+  try{
+   let payload=this.frontendPayload;
+   if(!payload){
+    this.frontendState();
+    try{ await this.frontendFetch; }catch{ /* fall through */ }
+    payload=this.frontendPayload;
+   }
+   if(!payload)return false;
+   this.resetNative();
+   const loaded=!!this.loadPayload(payload,true);
+   this.ambienceRestore={loaded,payloadLength:payload.length,at:performance.now()};
+   if(loaded){const levels=this.audioSettings?.levels;if(levels)this.audioSettings.apply();}
+   return loaded;
+  }catch(error){this.ambienceRestore={loaded:false,error:String(error.message)};console.warn('[ui] main-menu ambience restore failed:',error.message);return false;}
  }
  async prepareNative(pending,send){
   this.cancelTrainingLoad();if(this.dialog?.active)this.dialog.close(false);
@@ -478,6 +546,12 @@ export class GameInterface {
   const campaignRun=!this.demoMode&&!this.trainingMode&&!this.creditsReplay;
   if(s.outcomeSeq>this.lastOutcome){this.lastOutcome=s.outcomeSeq;if(campaignRun&&s.outcome==='victory'&&validHouse(s.outcomeHouse)&&validMission(s.outcomeMission)){if(!this.store.complete(s.outcomeHouse,s.outcomeMission))this.tell('Прогресс пока хранится в памяти: запись недоступна');}if(s.outcome==='defeat'&&campaignRun)this.store.finish(s.outcomeHouse,s.outcomeMission);if(s.outcome==='victory'||s.outcome==='defeat')this.activeRun=null;}
   if(campaignRun&&s.activeRunArmed&&validHouse(s.activeRunHouse)&&validMission(s.activeRunMission)){const h=s.activeRunHouse,m=s.activeRunMission;if(this.resuming){this.store.adoptResume(h,m);this.resuming=false;}if(canStart(this.store.progress,h,m))this.activeRun={house:h,mission:m};}
+  if(this.replayMode){
+   // Intro replay: the native opening owns the whole screen; bring the HTML
+   // home back only when the original main menu is ready again.
+   if(s.scene==='main'&&s.sceneReady===true){this.replayMode=false;clearTimeout(this.replayTimer);this.replayTimer=0;this.element.hidden=false;this.homeSupportButton.hidden=false;this.showHome();this.curtain.reveal();return;}
+   this.element.hidden=true;this.homeSupportButton.hidden=true;this.waitingForFrame=false;if(this.curtain.active)this.revealAfterPaint=true;return;
+  }
   const buildingReady=this.view==='native'&&s.scene==='building'&&ready(s)&&!this.pendingScreen&&!!building?.frame?.ready;
   if(this.handleBuildingTransition(s,building))return;
   const buildingRefresh=this.view==='native'&&s.scene==='building'&&!this.pendingScreen&&this.building.active&&building?.active;
