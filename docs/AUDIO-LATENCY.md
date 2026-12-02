@@ -160,9 +160,36 @@ is visible; a tap on the empty area starts the host, enables audio
 is frozen again; pressing NEW CAMPAIGN while frozen opens the houses screen and
 releases the machine.
 
----
+### 4.6 Replay the original intro (home screen button)
 
-## 5. Results (candidate build, independent rig)
+A small `INTRO` button sits in the lower-right corner of the title artwork on the
+home screen (`#replay-intro`, RU label `ЗАСТАВКА`).  Pressing it hides the HTML
+home, resets the emulated console (`host.boot()`) and lets the original intro
+play full screen again — including its music; when the native main menu is ready
+the HTML home fades back in.  The replay is driven by the game's own boot code,
+so the opening logos and the menu theme are the original ones and the current
+save/campaign state is untouched.
+
+Verified by `tests/browser/intro-replay.mjs`: the button is visible on home, a
+press switches the machine back to `boot`, hides the HTML layer, renders 45+
+native intro frames, then returns to `main` with the home screen and music
+restored.  Screenshots: `test-results/audio-fix/ui/intro-replay-*.png`.
+
+### 4.7 Pause → main menu keeps the music (reference behaviour)
+
+The fast pause → main-menu path used to show the HTML home while the machine
+stayed on the silent pause screen, so the reference menu theme never came back.
+`confirmMainMenu` now restores the captured native main-menu snapshot behind the
+fast home screen: the original menu music starts again within the same curtain
+animation and CONTINUE / NEW CAMPAIGN keep working.  Pause → BACK (resume) also
+resumes the mission music, as before.
+
+Verified by `tests/browser/pause-main-music.mjs`: mission music on the map →
+pause (silent by design) → BACK resumes the map music → MAIN MENU returns in
+~0.8 s with the menu theme audible on the device output (~0.04 RMS) → CONTINUE
+restores the mission with its music.
+
+
 
 `test-results/audio-fix/rig/FIXED-REPORT.md` (round 1, snapshot
 `fixed-web/` 08:51) and round 2 after the host-clock/strategy fixes.
@@ -205,7 +232,9 @@ Verification assets (not committed): `test-results/audio-fix/rig/REPORT.md`
 * Browser: `DUNE_ROM=... node --test tests/host/audio.test.mjs`,
   `DUNE_ROM=... node tests/browser/menu-transitions.mjs`,
   `DUNE_ROM=... node tests/browser/tap-to-start.mjs`,
-  `DUNE_ROM=... node tests/browser/audio-no-dip.mjs`, plus the rig A/B above.
+  `DUNE_ROM=... node tests/browser/audio-no-dip.mjs`,
+  `DUNE_ROM=... node tests/browser/intro-replay.mjs`,
+  `DUNE_ROM=... node tests/browser/pause-main-music.mjs`, plus the rig A/B above.
 
 ---
 

@@ -19,7 +19,9 @@
     "accept:quick": "python3 tools/accept.py --quick",
     "test:audio-latency": "node --test tests/host/audio-latency.test.mjs tests/host/ui-cue.test.mjs tests/host/host-clock.test.mjs",
     "test:audio-continuity": "node tests/browser/audio-no-dip.mjs",
-    "test:tap-start": "node tests/browser/tap-to-start.mjs"
+    "test:tap-start": "node tests/browser/tap-to-start.mjs",
+    "test:intro-replay": "node tests/browser/intro-replay.mjs",
+    "test:pause-music": "node tests/browser/pause-main-music.mjs"
   },
   "dependencies": {
     "pyodide": "0.28.3"
