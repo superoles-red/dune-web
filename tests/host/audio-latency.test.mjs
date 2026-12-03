@@ -142,6 +142,21 @@ test('worklet: a starvation fades the tail out, counts one underrun and re-prime
   assert.equal(processor.primed, true, 'recovery must restart once the recovery cushion is there');
 });
 
+test('worklet: intentional turbo drain is not reported as an underrun', () => {
+  const { processor } = makeProcessor({ processorOptions: { targetFrames: 1024 } });
+  processor.port.onmessage({ data: { type: 'pcm', interleaved: pcm(1200) } });
+  while (!processor.primed) processQuantum(processor);
+  // The host starts a covered fast-forward: the ring must play out during the
+  // output fade, and that planned starvation must stay out of underrun metrics.
+  processor.port.onmessage({ data: { type: 'drain', value: true } });
+  for (let i = 0; i < 24; i += 1) processQuantum(processor);
+  assert.equal(processor.underruns, 0, 'the intentional drain must not count as an audible underrun');
+  assert.equal(processor.underrunFrames, 0);
+  assert.equal(processor.primed, false);
+  processor.port.onmessage({ data: { type: 'drain', value: false } });
+  assert.equal(processor.draining, false);
+});
+
 test('worklet: overflow keeps the newest audio and never grows the ring', () => {
   const { processor } = makeProcessor();
   processor.port.onmessage({ data: { type: 'pcm', interleaved: pcm(12000) } });
@@ -408,10 +423,13 @@ test('bridge: flush resynchronises the backlog accounting and turbo drains witho
     assert.equal(audio.postedFrames, 0, 'flush must not leave a phantom queue that stops pumping');
     const before = fake.posts.filter((message) => message.type === 'pcm').length;
     audio.setTurbo(true);
+    assert.equal(fake.posts.some((message) => message.type === 'drain' && message.value === true), true, 'turbo must mark the intentional drain');
     const drained = audio.pump({ maxChunks: 64 });
     assert.equal(runtime.pending(), 0, 'turbo must drain the native ring');
     assert.ok(drained > 0);
     assert.equal(fake.posts.filter((message) => message.type === 'pcm').length, before, 'turbo must not post PCM');
+    audio.setTurbo(false);
+    assert.equal(fake.posts.some((message) => message.type === 'drain' && message.value === false), true, 'leaving turbo must clear the drain flag');
   } finally {
     try { await audio?.disable(); } catch { /* already closed */ }
     globalThis.AudioWorkletNode = previousNode;

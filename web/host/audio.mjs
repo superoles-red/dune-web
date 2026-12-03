@@ -568,8 +568,10 @@ export class DuneAudio {
     if (on) {
       // Fade over ~120 ms while the 240 ms transition curtain turns black: the
       // player hears a musical fade-out instead of a hard cut. The worklet is
-      // only told that starvation is intended AFTER that fade: muting it now
-      // would drop the ring on the next quantum and cut the music hard.
+      // told immediately that the coming starvation is intentional (the ring
+      // plays out during the fade); muting/resetting it now would cut the music
+      // hard on the next quantum.
+      try { this.node?.port.postMessage({ type: 'drain', value: true }); } catch { /* audio optional */ }
       this.#applyGain(0, 0.12);
       this.muteTimer = setTimeout(() => {
         this.muteTimer = 0;
@@ -583,6 +585,7 @@ export class DuneAudio {
     // back in over 60 ms; the worklet itself fades in on re-prime.
     this.#cancelUnmute();
     this.flush({ smooth: false });
+    try { this.node?.port.postMessage({ type: 'drain', value: false }); } catch { /* audio optional */ }
     try { this.node?.port.postMessage({ type: 'muted', value: false }); } catch { /* audio optional */ }
     this.#applyGain(0, 0);
     this.unmuteTimer = setTimeout(() => {
