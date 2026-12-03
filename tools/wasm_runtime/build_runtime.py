@@ -148,6 +148,7 @@ ABI_EXPORTS = [
     "dune_web_expanded_frame_rgba",
     "dune_web_expanded_frame_width",
     "dune_web_expanded_frame_height",
+    "dune_web_expanded_hud_rgba",
     "dune_rt_web_step",
     # Path-A native audio control (tools/wasm_runtime/src/dune_rt_audio.inc).
     # These export the already-compiled YM2612/PSG synthesis + PCM ring to the

@@ -205,6 +205,63 @@ static void dune_expanded_black(uint8_t *dst, size_t pixels) {
     for (size_t i = 0; i < pixels; ++i) dst[i * 4u + 3u] = 255u;
 }
 
+/* Frame geometry shared by the world frame and the screen-fixed HUD overlay.
+ * Both must use exactly the same output resolution and HUD placement: the host
+ * draws the world frame with the sub-pixel camera remainder, while the HUD
+ * overlay is drawn at a fixed position (the credits/building panel must not
+ * shake with the map). */
+typedef struct {
+    int width;
+    int height;
+    double out_scale;
+    double world_scale;
+    double hud_scale;
+    DuneLayout layout;
+} DuneExpandedGeometry;
+
+static int dune_expanded_geometry(DuneExpandedGeometry *geometry) {
+    if (!geometry) return 0;
+    int w = dune_virtual_window_width;
+    int h = dune_virtual_window_height;
+    if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return 0;
+    DuneLayout layout = dune_view_host_layout(&em_host, &em_cpu, w, h);
+    if (!layout.world_width || !layout.world_height) return 0;
+    /* On a phone the CSS viewport is only ~1.34x the native 320px screen. If we
+       compose the frame at CSS resolution, the world has to be resampled by a
+       fractional factor and the result looks greasy. Compose it at the native
+       HUD scale instead (320x693 for a tall phone) and let the browser's crisp
+       pixelated CSS upscale do the enlargement, exactly like the untouched
+       building/native screens. Desktop keeps its CSS-resolution frame. */
+    double out_scale = 1.0;
+    if (dune_expanded_output_divisor < 0.0 && layout.world_scale > 1e-6) out_scale = layout.world_scale;
+    else if (dune_expanded_output_divisor > 0.0) out_scale = dune_expanded_output_divisor;
+    else if (layout.ui_scale > 0.0 && layout.ui_scale < 2.0) out_scale = layout.ui_scale;
+    int out_w = (int)((double)w / out_scale + 0.5);
+    int out_h = (int)((double)h / out_scale + 0.5);
+    if (out_w < 1) out_w = 1;
+    if (out_h < 1) out_h = 1;
+    if (out_w > 4096) out_w = 4096;
+    if (out_h > 4096) out_h = 4096;
+    geometry->width = out_w;
+    geometry->height = out_h;
+    geometry->out_scale = out_scale;
+    geometry->world_scale = layout.world_scale / out_scale;
+    geometry->hud_scale = layout.ui_scale / out_scale;
+    geometry->layout = layout;
+    return 1;
+}
+
+static uint8_t *dune_expanded_buffer(int w, int h) {
+    size_t bytes = (size_t)w * (size_t)h * 4u;
+    if (dune_expanded_frame_capacity < bytes) {
+        uint8_t *grown = (uint8_t *)realloc(dune_expanded_frame, bytes);
+        if (!grown) return NULL;
+        dune_expanded_frame = grown;
+        dune_expanded_frame_capacity = bytes;
+    }
+    return dune_expanded_frame;
+}
+
 /* Black out the world raster outside the playable mission rectangle.
  *
  * The adapted camera may overscan 20% past the native clamp so edge-row units
@@ -388,77 +445,33 @@ static void dune_expanded_hud(uint8_t *dst, int w, int h, const uint8_t *ui,
             unsigned alpha = ui[s + 3u];
             if (!alpha) continue;
             size_t d = ((size_t)y * (size_t)w + (size_t)x) * 4u;
-            if (alpha == 255u) {
-                dst[d] = ui[s];
-                dst[d + 1u] = ui[s + 1u];
-                dst[d + 2u] = ui[s + 2u];
-            } else {
-                unsigned inv = 255u - alpha;
-                dst[d] = (uint8_t)((ui[s] * alpha + dst[d] * inv) / 255u);
-                dst[d + 1u] = (uint8_t)((ui[s + 1u] * alpha + dst[d + 1u] * inv) / 255u);
-                dst[d + 2u] = (uint8_t)((ui[s + 2u] * alpha + dst[d + 2u] * inv) / 255u);
-            }
+            /* Source-over with a destination that may be transparent (the HUD
+               layer buffer) or opaque (a world frame). The weights match the
+               old opaque-only blend when the destination alpha is 255. */
+            unsigned dst_alpha = dst[d + 3u];
+            unsigned dst_weight = (dst_alpha * (255u - alpha) + 127u) / 255u;
+            unsigned out_alpha = alpha + dst_weight;
+            if (out_alpha > 255u) out_alpha = 255u;
+            if (!out_alpha) continue;
+            dst[d] = (uint8_t)((ui[s] * alpha + dst[d] * dst_weight) / out_alpha);
+            dst[d + 1u] = (uint8_t)((ui[s + 1u] * alpha + dst[d + 1u] * dst_weight) / out_alpha);
+            dst[d + 2u] = (uint8_t)((ui[s + 2u] * alpha + dst[d + 2u] * dst_weight) / out_alpha);
+            dst[d + 3u] = (uint8_t)out_alpha;
         }
     }
 }
 
-EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
-    if (!em_window || !em_host.window || !em_host.renderer ||
-        !em_cpu.vdp.frame_width || !em_cpu.vdp.frame_height) return NULL;
-    int w = dune_virtual_window_width;
-    int h = dune_virtual_window_height;
-    if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return NULL;
-    DuneLayout layout = dune_view_host_layout(&em_host, &em_cpu, w, h);
-    if (!layout.world_width || !layout.world_height) return NULL;
-    /* On a phone the CSS viewport is only ~1.34x the native 320px screen. If we
-       compose the frame at CSS resolution, the world has to be resampled by a
-       fractional factor and the result looks greasy. Compose it at the native
-       HUD scale instead (320x693 for a tall phone) and let the browser's crisp
-       pixelated CSS upscale do the enlargement, exactly like the untouched
-       building/native screens. Desktop keeps its CSS-resolution frame. */
-    double out_scale = 1.0;
-    if (dune_expanded_output_divisor < 0.0 && layout.world_scale > 1e-6) out_scale = layout.world_scale;
-    else if (dune_expanded_output_divisor > 0.0) out_scale = dune_expanded_output_divisor;
-    else if (layout.ui_scale > 0.0 && layout.ui_scale < 2.0) out_scale = layout.ui_scale;
-    int out_w = (int)((double)w / out_scale + 0.5);
-    int out_h = (int)((double)h / out_scale + 0.5);
-    if (out_w < 1) out_w = 1;
-    if (out_h < 1) out_h = 1;
-    if (out_w > 4096) out_w = 4096;
-    if (out_h > 4096) out_h = 4096;
-    w = out_w;
-    h = out_h;
-    double hud_scale = layout.ui_scale / out_scale;
-    double world_scale = layout.world_scale / out_scale;
-    DuneView *view = &em_host.dune_view;
-    /* The SDL presentation path (dune_view_draw) publishes the native cursor
-       state before building the view.  Path A called dune_view_build directly,
-       so the engine always rendered its default square cursor.  Replicate the
-       SDL setup: the ordinary map cursor is hidden, only the carried-building
-       placement preview may show it. */
-    if (dune_view_map(&em_cpu)) dune_view_pointer(&em_host, &em_cpu);
-    view->cursor_hidden = !em_web_cursor_preview(&em_cpu);
-    view->cursor_valid = em_host.dune_mouse.point_world;
-    view->cursor_x = em_host.dune_mouse.wx;
-    view->cursor_y = em_host.dune_mouse.wy;
-    if (!dune_view_build(view, &em_cpu, &layout)) return NULL;
-    if (!view->pixels || !view->ui || !view->width || !view->height) return NULL;
-    size_t bytes = (size_t)w * (size_t)h * 4u;
-    if (dune_expanded_frame_capacity < bytes) {
-        uint8_t *grown = (uint8_t *)realloc(dune_expanded_frame, bytes);
-        if (!grown) return NULL;
-        dune_expanded_frame = grown;
-        dune_expanded_frame_capacity = bytes;
-    }
-    dune_expanded_black(dune_expanded_frame, (size_t)w * (size_t)h);
-    /* World sampling stays at the integer camera position (no per-pixel mixing,
-       so small sprites do not shimmer). The fractional remainder is applied by
-       the host as a CSS translate of the whole canvas. */
-    dune_expanded_world(dune_expanded_frame, w, h, view->pixels,
-                        (int)view->width, (int)view->height, world_scale, 0.0, 0.0);
-    /* Only the playable mission rectangle is visible: the overscan strip around
-       it stays black and is cut straight (HUD/minimap are composited after). */
-    dune_expanded_playfield_mask(dune_expanded_frame, w, h, &em_cpu, &layout, world_scale);
+/* Screen-fixed HUD layer: the credits/building panel, the bottom panel and the
+ * minimap viewport brackets, composited over a transparent buffer. The host
+ * draws this layer WITHOUT the camera sub-pixel offset. Baking the HUD into the
+ * world frame made the credits and building icons shake during a pan, because
+ * the host translates the whole frame by the fractional camera remainder. */
+static void dune_expanded_compose_hud(uint8_t *dst, const DuneExpandedGeometry *geometry) {
+    int w = geometry->width;
+    int h = geometry->height;
+    double hud_scale = geometry->hud_scale;
+    const uint8_t *ui = em_host.dune_view.ui;
+    if (!ui) return;
     /* Portrait safe area for the native top HUD (credits / building list on the
        right). A standalone iPhone draws under the status bar; the shell measures
        the inset and publishes it as a fraction of the drawable height
@@ -475,17 +488,17 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
     /* Same placement as dune_view_draw(): HUD top 144px and bottom 80px. */
     double hud_w = 320.0 * hud_scale;
     double hud_x = (double)w - hud_w;
-    dune_expanded_hud(dune_expanded_frame, w, h, view->ui, 0, 0, 320, 144,
+    dune_expanded_hud(dst, w, h, ui, 0, 0, 320, 144,
                       hud_x, hud_top, hud_w, 144.0 * hud_scale);
-    dune_expanded_hud(dune_expanded_frame, w, h, view->ui, 0, 144, 320, 80,
+    dune_expanded_hud(dst, w, h, ui, 0, 144, 320, 80,
                       hud_x, (double)h - 80.0 * hud_scale, hud_w, 80.0 * hud_scale);
     /* The SDL presentation draws the minimap viewport rectangle as an 8-rect
-       overlay after the HUD; path A composes the frame in software instead. */
+       overlay after the HUD; path A composes it into this fixed layer too. */
     if (dune_view_map(&em_cpu)) {
         EmWebMinimap m = em_web_native_minimap(&em_cpu);
         if (m.visible) {
-            EmWebMiniRect r = em_web_minimap_view(m, layout.left, layout.top,
-                                                  layout.world_width, layout.world_height);
+            EmWebMiniRect r = em_web_minimap_view(m, geometry->layout.left, geometry->layout.top,
+                                                  geometry->layout.world_width, geometry->layout.world_height);
             double scale = hud_scale;
             double x = (double)w - 320.0 * scale + ((double)m.x + r.x) * scale;
             double y = (double)h - 224.0 * scale + ((double)m.y + r.y) * scale;
@@ -493,19 +506,74 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
             double rw = r.w * scale, rh = r.h * scale;
             double cw = fmin(3.0 * scale, (rw + thick) / 2.0);
             double ch = fmin(3.0 * scale, (rh + thick) / 2.0);
-            dune_expanded_fill(dune_expanded_frame, w, h, x, y, cw, thick, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x + rw - cw, y, cw, thick, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x, y + rh - thick, cw, thick, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x + rw - cw, y + rh - thick, cw, thick, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x, y, thick, ch, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x + rw - thick, y, thick, ch, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x, y + rh - ch, thick, ch, 220, 228, 240);
-            dune_expanded_fill(dune_expanded_frame, w, h, x + rw - thick, y + rh - ch, thick, ch, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x, y, cw, thick, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x + rw - cw, y, cw, thick, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x, y + rh - thick, cw, thick, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x + rw - cw, y + rh - thick, cw, thick, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x, y, thick, ch, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x + rw - thick, y, thick, ch, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x, y + rh - ch, thick, ch, 220, 228, 240);
+            dune_expanded_fill(dst, w, h, x + rw - thick, y + rh - ch, thick, ch, 220, 228, 240);
         }
     }
-    dune_expanded_frame_width = (unsigned)w;
-    dune_expanded_frame_height = (unsigned)h;
-    return dune_expanded_frame;
+}
+
+/* World frame: mission terrain, masked outside the playable rectangle. The
+ * screen-fixed HUD is a separate layer (dune_web_expanded_hud_rgba) so the host
+ * can keep it still while the world is translated by the sub-pixel camera
+ * remainder. */
+EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
+    if (!em_window || !em_host.window || !em_host.renderer ||
+        !em_cpu.vdp.frame_width || !em_cpu.vdp.frame_height) return NULL;
+    DuneExpandedGeometry geometry;
+    if (!dune_expanded_geometry(&geometry)) return NULL;
+    DuneView *view = &em_host.dune_view;
+    /* The SDL presentation path (dune_view_draw) publishes the native cursor
+       state before building the view.  Path A called dune_view_build directly,
+       so the engine always rendered its default square cursor.  Replicate the
+       SDL setup: the ordinary map cursor is hidden, only the carried-building
+       placement preview may show it. */
+    if (dune_view_map(&em_cpu)) dune_view_pointer(&em_host, &em_cpu);
+    view->cursor_hidden = !em_web_cursor_preview(&em_cpu);
+    view->cursor_valid = em_host.dune_mouse.point_world;
+    view->cursor_x = em_host.dune_mouse.wx;
+    view->cursor_y = em_host.dune_mouse.wy;
+    if (!dune_view_build(view, &em_cpu, &geometry.layout)) return NULL;
+    if (!view->pixels || !view->width || !view->height) return NULL;
+    uint8_t *frame = dune_expanded_buffer(geometry.width, geometry.height);
+    if (!frame) return NULL;
+    dune_expanded_black(frame, (size_t)geometry.width * (size_t)geometry.height);
+    /* World sampling stays at the integer camera position (no per-pixel mixing,
+       so small sprites do not shimmer). The fractional remainder is applied by
+       the host to this frame only; the HUD layer is drawn without it. */
+    dune_expanded_world(frame, geometry.width, geometry.height, view->pixels,
+                        (int)view->width, (int)view->height, geometry.world_scale, 0.0, 0.0);
+    /* Only the playable mission rectangle is visible: the overscan strip around
+       it stays black and is cut straight. */
+    dune_expanded_playfield_mask(frame, geometry.width, geometry.height, &em_cpu,
+                                 &geometry.layout, geometry.world_scale);
+    dune_expanded_frame_width = (unsigned)geometry.width;
+    dune_expanded_frame_height = (unsigned)geometry.height;
+    return frame;
+}
+
+/* Screen-fixed HUD layer for the current expanded frame. Must be called after
+ * dune_web_expanded_frame_rgba() in the same display tick: that call builds the
+ * native view and its UI layer, and this call only uploads the HUD pixels into
+ * the shared frame buffer (transparent background, HUD/minimap composited). */
+EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_hud_rgba(void) {
+    if (!em_window || !em_host.window || !em_host.renderer ||
+        !em_cpu.vdp.frame_width || !em_cpu.vdp.frame_height) return NULL;
+    DuneExpandedGeometry geometry;
+    if (!dune_expanded_geometry(&geometry)) return NULL;
+    if (!em_host.dune_view.ui || !em_host.dune_view.width || !em_host.dune_view.height) return NULL;
+    uint8_t *frame = dune_expanded_buffer(geometry.width, geometry.height);
+    if (!frame) return NULL;
+    memset(frame, 0, (size_t)geometry.width * (size_t)geometry.height * 4u);
+    dune_expanded_compose_hud(frame, &geometry);
+    dune_expanded_frame_width = (unsigned)geometry.width;
+    dune_expanded_frame_height = (unsigned)geometry.height;
+    return frame;
 }
 
 /* Presentation-only sub-pixel camera remainder (world pixels), consumed by the
