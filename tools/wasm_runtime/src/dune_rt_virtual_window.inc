@@ -462,20 +462,15 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
     /* Portrait safe area for the native top HUD (credits / building list on the
        right). A standalone iPhone draws under the status bar; the shell measures
        the inset and publishes it as a fraction of the drawable height
-       (em_web_map_hud_top_ratio). The SDL path already shifts the HUD texture
-       down by it; the software expanded frame must do the same or the HUD ends
-       up under the notch. The strip above the shifted HUD stays black. */
+       (em_web_map_hud_top_ratio). Only the HUD texture moves below the status
+       bar: the mission world stays full-bleed to the top edge, exactly like the
+       SDL presentation path. The safe area belongs to the HTML controls and the
+       fixed HUD, not to the map picture. */
     double hud_top = em_web_map_hud_top(h);
     if (hud_top > 0.0) {
+        /* Keep the shifted top HUD clear of the bottom HUD block. */
         double limit = (double)h - 80.0 * hud_scale - 1.0;
         if (hud_top > limit) hud_top = limit > 0.0 ? limit : 0.0;
-        int black_rows = (int)lround(hud_top);
-        if (black_rows > h) black_rows = h;
-        uint32_t *rows = (uint32_t *)dune_expanded_frame;
-        for (int y = 0; y < black_rows; ++y) {
-            uint32_t *row = rows + (size_t)y * (size_t)w;
-            for (int x = 0; x < w; ++x) row[x] = 0xff000000u;
-        }
     }
     /* Same placement as dune_view_draw(): HUD top 144px and bottom 80px. */
     double hud_w = 320.0 * hud_scale;

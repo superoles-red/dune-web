@@ -1,8 +1,14 @@
-// Regression: the native top-right map HUD (credits + building list) must stay
-// inside the portrait safe area of an installed iPhone web app. The shell
-// measures the status-bar inset (fallback 47+9 CSS px in emulation) and the
-// runtime shifts the native top HUD band down by it; the strip above the HUD
-// must be black, and the HUD content must start below the inset.
+// Regression: in the portrait safe area of an installed iPhone web app the
+// native top-right map HUD (credits + building list) must stay below the
+// status-bar inset, while the mission map itself stays full-bleed and continues
+// behind the status bar. The shell measures the inset (fallback 47+9 CSS px in
+// emulation) and the runtime shifts ONLY the top HUD band down by it; the strip
+// above the HUD must show the same map as without the inset, not a black bar
+// (the user: "safe area is for buttons and interface, the map must be shown
+// everywhere"). The mission-1 initial camera looks at the void above the map
+// island, so the full-bleed probe moves the presentation camera onto real
+// terrain (native camera word $E3EE + dune_web_reset_view_camera) and restores
+// it; no game tick runs between the write and the read.
 //
 //   DUNE_ROM="$PWD/.local/wasm-z80/http/rom.gen" node tests/browser/safearea.mjs
 import fs from 'node:fs';
@@ -95,6 +101,9 @@ try {
   if (!(info.inset >= 40 && info.inset <= 96)) note(`portrait safe inset is ${info.inset} CSS px, expected 40..96`);
   if (info.scene !== 'map') note(`scene is ${info.scene}, expected map`);
   const physicalInset = Math.round(info.inset * DPR);
+  // The native top-right HUD must start below the measured inset. The map is
+  // allowed (and expected) to be visible above it now, so only the "HUD is
+  // present below the inset" half of the old check remains.
   const hud = await page.evaluate((physicalInset) => {
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -102,21 +111,106 @@ try {
     const data = ctx.getImageData(0, 0, width, height).data;
     const bright = (x, y) => data[(y * width + x) * 4] + data[(y * width + x) * 4 + 1] + data[(y * width + x) * 4 + 2] > 90;
     const x0 = Math.round(width * 0.55), x1 = width - 1;
-    let aboveNonBlack = 0, aboveTotal = 0;
-    for (let y = 2; y < Math.max(2, physicalInset - 6); y += 2) {
-      for (let x = x0; x <= x1; x += 2) { aboveTotal += 1; if (bright(x, y)) aboveNonBlack += 1; }
-    }
     let belowBright = 0, belowTotal = 0;
     const yTop = Math.min(height - 2, physicalInset + 4), yBottom = Math.min(height - 2, physicalInset + 170);
     for (let y = yTop; y <= yBottom; y += 2) {
       for (let x = x0; x <= x1; x += 2) { belowTotal += 1; if (bright(x, y)) belowBright += 1; }
     }
-    return { aboveNonBlack, aboveTotal, belowBright, belowTotal };
+    return { belowBright, belowTotal };
   }, physicalInset);
   console.log('hud pixels:', JSON.stringify({ physicalInset, ...hud }));
-  if (hud.aboveTotal > 100 && hud.aboveNonBlack > 0) note(`top-right HUD paints above the safe area: ${hud.aboveNonBlack}/${hud.aboveTotal} bright pixels`);
   if (hud.belowTotal > 100 && hud.belowBright < 27) note(`top-right HUD is missing below the safe area: ${hud.belowBright}/${hud.belowTotal} bright pixels`);
   await page.screenshot({ path: path.join(OUT, '01-safe-area-map.png') });
+
+  // Map full-bleed contract: with the measured inset published, the expanded
+  // frame rows above the shifted top HUD must contain the same world as the
+  // frame without the inset. The probe freezes the machine, moves the
+  // presentation camera ($E3EE + reset) over real terrain inside the mission
+  // rectangle, reads both frames, draws the shifted one for the screenshot and
+  // leaves the camera for the restore step below. Presentation-only, same
+  // technique as the mask contract in tests/browser/overscan.mjs.
+  const strip = await page.evaluate(() => {
+    const host = window.__DUNE_HOST;
+    const setTop = host?.exports?.dune_web_set_map_hud_top;
+    const resetCamera = host?.exports?.dune_web_reset_view_camera;
+    if (!host?.expandedFrame || !setTop || !resetCamera || !host.abi?.fields) return { error: 'host lacks the expanded-frame camera hooks' };
+    const fields = host.abi.fields;
+    const base = host.exports.dune_cpu_ptr() + fields.OFF_RAM;
+    const memory = new DataView(host.memory.buffer);
+    const word = (offset) => memory.getUint16(base + offset, false);
+    const put = (offset, value) => memory.setUint16(base + offset, value, false);
+    const style = getComputedStyle(document.documentElement);
+    const rect = document.getElementById('canvas').getBoundingClientRect();
+    const inset = parseFloat(style.getPropertyValue('--app-map-hud-top')) || 0;
+    const ratio = inset / rect.height;
+    const grab = () => { const frame = host.expandedFrame(); return frame ? { width: frame.width, height: frame.height, data: new Uint8Array(frame.rgba) } : null; };
+    const count = (frame) => {
+      if (!frame) return null;
+      const hudRows = Math.round(frame.height * ratio);
+      const x0 = Math.round(frame.width * 0.25), x1 = Math.round(frame.width * 0.75);
+      let total = 0, nonBlack = 0;
+      for (let y = 2; y < hudRows - 2; y += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          const i = (y * frame.width + x) * 4; total += 1;
+          if (frame.data[i] + frame.data[i + 1] + frame.data[i + 2] > 24) nonBlack += 1;
+        }
+      }
+      return { hudRows, total, nonBlack };
+    };
+    try { host.exports.dune_web_set_paused?.(1); } catch { /* presentation read works either way */ }
+    const saved = { x: word(0xe3ec), y: word(0xe3ee) };
+    setTop(0);
+    let best = { dy: 0, ref: null };
+    for (const dy of [120, 160, 200, 240, 280, 320, 360]) {
+      put(0xe3ee, saved.y + dy);
+      resetCamera();
+      const frame = grab();
+      const ref = count(frame);
+      if (ref && (!best.ref || ref.nonBlack > best.ref.nonBlack)) best = { dy, ref };
+    }
+    put(0xe3ee, saved.y + best.dy);
+    resetCamera();
+    setTop(ratio);
+    const current = count(grab());
+    setTop(0);
+    const reference = count(grab());
+    setTop(ratio);
+    try { host.drawExpandedFrame?.(); } catch { /* screenshot is best effort */ }
+    return { ratio, saved, best, current, reference, canvas: { w: rect.width, h: rect.height } };
+  });
+  console.log('map strip:', JSON.stringify(strip));
+  if (strip.error) note(`map-in-safe-area probe unavailable: ${strip.error}`);
+  else {
+    if (!strip.reference || strip.reference.total < 1000) note('map-in-safe-area probe: no strip sampled');
+    else {
+      const refRatio = strip.reference.nonBlack / strip.reference.total;
+      if (refRatio < 0.10) note(`map-in-safe-area probe found almost no map above the HUD (${strip.reference.nonBlack}/${strip.reference.total})`);
+      if (strip.reference.nonBlack > 100 && strip.current && strip.current.nonBlack < strip.reference.nonBlack * 0.9) {
+        note(`safe-area strip above the top HUD is blacked out instead of showing the map: ${strip.current.nonBlack}/${strip.current.total} non-black pixels vs ${strip.reference.nonBlack}/${strip.reference.total} without the inset`);
+      }
+    }
+    await page.screenshot({ path: path.join(OUT, '02-map-in-safe-area.png') });
+  }
+  const restored = await page.evaluate(({ saved, ratio }) => {
+    const host = window.__DUNE_HOST;
+    if (!host?.expandedFrame || !host.exports?.dune_web_reset_view_camera || !saved) return { error: 'nothing to restore' };
+    const fields = host.abi.fields;
+    const base = host.exports.dune_cpu_ptr() + fields.OFF_RAM;
+    const memory = new DataView(host.memory.buffer);
+    memory.setUint16(base + 0xe3ec, saved.x, false);
+    memory.setUint16(base + 0xe3ee, saved.y, false);
+    host.exports.dune_web_reset_view_camera();
+    host.exports.dune_web_set_map_hud_top?.(ratio);
+    const camera = host.cameraDebug();
+    try { host.exports.dune_web_set_paused?.(0); } catch { /* ignore */ }
+    try { host.drawExpandedFrame?.(); } catch { /* ignore */ }
+    return { cameraY: camera?.cameraY, nativeCameraY: camera?.nativeCameraY, map: camera?.map };
+  }, { saved: strip.saved || null, ratio: strip.ratio || 0 });
+  console.log('restored camera:', JSON.stringify(restored));
+  if (restored.error) note(`safe-area camera restore unavailable: ${restored.error}`);
+  else if (restored.map !== 1 || Math.abs((restored.cameraY || 0) - (restored.nativeCameraY || 0)) > 3) {
+    note(`safe-area camera was not restored: cameraY=${restored.cameraY}, nativeCameraY=${restored.nativeCameraY}`);
+  }
   if (errors.length) note(`console errors: ${errors.slice(0, 3).join(' | ')}`);
   const report = { ok: problems.length === 0, problems, info, physicalInset, ...hud, errors };
   fs.writeFileSync(path.join(OUT, 'safearea.json'), JSON.stringify(report, null, 2) + '\n');
