@@ -3,9 +3,12 @@
  * The page is the original Dune Sega Web frontend; the ROM is a local File and
  * the generated game.wasm lives in OPFS, so neither is fetched here. This worker
  * only makes the wrapper/runtime/Pyodide and the original art available offline
- * after the first visit. Shell modules are network-first so a deploy can never
- * mix a new index.html with stale modules (the bug that produced a black canvas
- * with only the on-screen buttons).
+ * after the first visit. The shell (index + import-stamped modules/CSS) is
+ * pre-cached during install and served cache-first, so a warm start never waits
+ * for a slow network (VPN). A new deploy installs a NEW worker; it activates
+ * only after the old app closes, so a running page and its cached shell are
+ * always one build (the old network-first strategy made every launch wait for
+ * the network and could mix builds).
  */
 const VERSION = 'dune-byop-v6';
 const SHELL_CACHE = VERSION;
@@ -17,16 +20,60 @@ const IMMUTABLE_PREFIXES = [
 ];
 const SHELL_PATH = /(?:^|\/)(?:index\.html|byop-boot\.mjs|shell\.js|entry\.js|[^/]+\.mjs|[^/]+\.js|[^/]+\.css|app\.webmanifest|sw\.js)$/;
 
+const shellAssets = async () => {
+  const urls = new Set(['./', './index.html', './app.webmanifest']);
+  try {
+    const response = await fetch('./shell-assets.json', { cache: 'reload' });
+    if (response.ok) {
+      const data = await response.json();
+      for (const url of Array.isArray(data.assets) ? data.assets : []) {
+        if (typeof url === 'string' && url.startsWith('./')) urls.add(url);
+      }
+    }
+  } catch { /* a dev checkout without the generated list still gets the base shell */ }
+  return [...urls];
+};
+
+/* Pre-cache the whole shell in the background (triggered by the page after the
+ * worker is active). It runs outside the install event: a slow or stuck request
+ * then can never keep the worker in "installing" and block updates. The first
+ * page load already requested most of these files; this fills the cache for the
+ * next warm start. */
+const precacheShell = async () => {
+  const cache = await caches.open(SHELL_CACHE);
+  const assets = await shellAssets();
+  const fetchWithTimeout = async (url) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      return await fetch(url, { cache: 'reload', signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  for (let index = 0; index < assets.length; index += 6) {
+    const batch = assets.slice(index, index + 6);
+    await Promise.all(batch.map(async (url) => {
+      try {
+        if (await cache.match(url)) return;
+        const response = await fetchWithTimeout(url);
+        if (response.ok) await cache.put(url, response);
+      } catch { /* a missing optional asset must not abort the rest */ }
+    }));
+  }
+};
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    for (const url of ['./', './index.html', './byop-boot.mjs', './app.webmanifest']) {
+    for (const url of ['./', './index.html', './app.webmanifest']) {
       try {
         const response = await fetch(url, { cache: 'reload' });
         if (response.ok) await cache.put(url, response);
       } catch { /* first visit may be partially offline */ }
     }
-    await self.skipWaiting();
+    // Deliberately no skipWaiting(): the update activates only after the old app
+    // closes, so the cached shell and the running page cannot mix builds.
   })());
 });
 
@@ -39,6 +86,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'DUNE_PRECACHE') {
+    event.waitUntil?.(precacheShell());
+    return;
+  }
   if (!event.data || event.data.type !== 'DUNE_PING') return;
   const payload = { type: 'DUNE_PONG', version: VERSION };
   // The page pings through a MessageChannel; reply on its port (event.source is
@@ -47,6 +98,25 @@ self.addEventListener('message', (event) => {
   if (event.ports && event.ports[0]) event.ports[0].postMessage(payload);
   else event.source?.postMessage(payload);
 });
+
+/* Warm start: serve the cached shell immediately; the network is only used on
+ * the very first visit (or when an asset is missing). Shell URLs are build-
+ * stamped by tools/stamp_web.py, so a cached entry always belongs to one build. */
+const cachedShell = async (request) => {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok && response.type === 'basic') cache.put(request, response.clone());
+  return response;
+};
+
+const cachedNavigation = async (request) => {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = (await cache.match('./index.html')) || (await cache.match('./'));
+  if (cached) return cached;
+  return networkFirst(request);
+};
 
 const networkFirst = async (request) => {
   const cache = await caches.open(SHELL_CACHE);
@@ -78,9 +148,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    // cache:'no-store' also bypasses GitHub Pages' max-age=600 HTML cache, so a
-    // normal profile always gets the current index.html after a deploy.
-    event.respondWith(networkFirst(request));
+    // The installed shell starts from cache; a new deploy arrives as a new
+    // service worker and applies on the next launch.
+    event.respondWith(cachedNavigation(request));
     return;
   }
   const relative = './' + url.pathname.replace(/^\/.*?(?:\/dune-web\/)?/, '').replace(/^\/+/, '');
@@ -89,7 +159,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (SHELL_PATH.test(url.pathname)) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(cachedShell(request));
     return;
   }
   event.respondWith(cacheFirst(request));

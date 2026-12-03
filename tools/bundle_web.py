@@ -162,6 +162,11 @@ def main() -> None:
     if not args.skip_pyodide:
         copy_pyodide()
     build_package()
+    # Pre-cache list for the service worker: the shell can start from the local
+    # cache even when the network (VPN) is slow. Deploy builds regenerate it in
+    # stamp_web.py after the import URLs get their build stamp.
+    import shell_assets
+    shell_assets.write(WEB)
     reference = json.loads((WEB / "reference.json").read_text())
     print(f"runtime:  {reference['runtime_sha256']}")
     print(f"core:     {reference['expected_output_sha256']} ({reference['expected_output_bytes']} bytes)")

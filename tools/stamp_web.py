@@ -98,6 +98,10 @@ def main() -> int:
     else:
         html = html.replace("<head>", f'<head>\n<meta name="dune-build" content="{build}">', 1)
     ENTRY.write_text(html, encoding="utf-8")
+    # The service worker pre-caches exactly the URLs the stamped page requests,
+    # so a warm start is served from cache without waiting for the network.
+    import shell_assets
+    shell_assets.write(WEB)
     print(f"stamp: build {build} -> web/index.html ({imports} import URLs, SW version)")
     return 0
 
