@@ -946,25 +946,63 @@ export class DuneHost {
     return { width, height, rgba: new Uint8Array(this.memory.buffer, pointer, width * height * 4) };
   }
 
-  /** Draw the expanded mission overview (pan/zoom result) into the canvas. */
+  /**
+   * Screen-fixed HUD layer for the expanded mission overview (credits /
+   * building panel, bottom panel, minimap brackets). Must be called right after
+   * expandedFrame(): the runtime composes the world frame first (which builds
+   * the native view) and then the HUD into the shared frame buffer. The host
+   * draws this layer without the camera sub-pixel offset, so the HUD stays still
+   * while the map pans.
+   */
+  expandedHudFrame() {
+    if (!this.exports?.dune_web_expanded_hud_rgba) return null;
+    const pointer = this.exports.dune_web_expanded_hud_rgba();
+    if (!pointer) return null;
+    const width = this.exports.dune_web_expanded_frame_width();
+    const height = this.exports.dune_web_expanded_frame_height();
+    if (!width || !height) return null;
+    return { width, height, rgba: new Uint8Array(this.memory.buffer, pointer, width * height * 4) };
+  }
+
+  /** Draw the expanded mission overview (pan/zoom result) into the canvas.
+   *
+   * Two layers: the world frame is translated by the fractional camera
+   * remainder (smooth panning, nearest sampling), while the HUD frame is drawn
+   * at a fixed position. Baking the HUD into the translated frame made the
+   * credits/building panel and the minimap brackets shake during a drag.
+   */
   drawExpandedFrame() {
     const frame = this.expandedFrame();
     if (!frame || !this.canvas || !this.ctx) return null;
+    // Upload the world frame before composing the HUD: both exports share one
+    // wasm buffer, and expandedHudFrame() overwrites it.
+    const put = (slot, source, alpha) => {
+      let state = this[slot];
+      if (!state || !state.canvas) state = this[slot] = { canvas: document.createElement('canvas'), data: null };
+      if (state.canvas.width !== source.width || state.canvas.height !== source.height) {
+        state.canvas.width = source.width;
+        state.canvas.height = source.height;
+        state.data = null;
+      }
+      const offCtx = state.canvas.getContext('2d', { alpha });
+      if (!state.data) state.data = offCtx.createImageData(source.width, source.height);
+      state.data.data.set(source.rgba);
+      offCtx.putImageData(state.data, 0, 0);
+      return state.canvas;
+    };
+    const world = put('expandedOffscreen', frame, false);
+    let hud = null;
+    let hudFrame = null;
+    if (typeof this.expandedHudFrame === 'function') {
+      hudFrame = this.expandedHudFrame();
+      if (hudFrame) hud = put('expandedHudOffscreen', hudFrame, true);
+    }
+    const [sx, sy] = this.cameraSubpixel();
+    this.ctx.imageSmoothingEnabled = false;
     if (this.expandedPhysical && this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0) {
       // Old SDL presentation: the world raster is uploaded as a texture and the
       // GPU scales it (nearest) onto the physical-resolution canvas. Do the same
-      // with an offscreen canvas + drawImage; no per-pixel CPU resampling.
-      if (!this.expandedOffscreen) this.expandedOffscreen = document.createElement('canvas');
-      const off = this.expandedOffscreen;
-      if (off.width !== frame.width || off.height !== frame.height) {
-        off.width = frame.width;
-        off.height = frame.height;
-        this.expandedOffscreenData = null;
-      }
-      const offCtx = off.getContext('2d', { alpha: false });
-      if (!this.expandedOffscreenData) this.expandedOffscreenData = offCtx.createImageData(frame.width, frame.height);
-      this.expandedOffscreenData.data.set(frame.rgba);
-      offCtx.putImageData(this.expandedOffscreenData, 0, 0);
+      // with offscreen canvases + drawImage; no per-pixel CPU resampling.
       const dpr = globalThis.devicePixelRatio || 1;
       const width = Math.round(this.canvas.clientWidth * dpr);
       const height = Math.round(this.canvas.clientHeight * dpr);
@@ -973,35 +1011,33 @@ export class DuneHost {
         this.canvas.height = height;
         this.imageData = null;
       }
-      this.ctx.imageSmoothingEnabled = false;
-      // Apply the fractional camera remainder as a draw offset in physical pixels
-      // instead of a CSS transform: iOS keeps recompositing a fractionally
-      // transformed canvas while a finger rests on it, which looked like shaking.
-      const [sx, sy] = this.cameraSubpixel();
       const drawScale = width / frame.width;
       // One physical pixel of overscan on every side so a fractional offset
-      // never exposes a black seam at the canvas edges.
-      this.ctx.drawImage(off, 0, 0, frame.width, frame.height,
+      // never exposes a black seam at the canvas edges. Only the world moves:
+      // the HUD layer is screen-fixed.
+      this.ctx.drawImage(world, 0, 0, frame.width, frame.height,
                          -1 - sx * drawScale, -1 - sy * drawScale, width + 2, height + 2);
+      if (hud && hudFrame) {
+        this.ctx.drawImage(hud, 0, 0, hudFrame.width, hudFrame.height,
+                           -1, -1, width + 2, height + 2);
+      }
       this.canvas.style.transform = '';
       return { width: frame.width, height: frame.height };
-    } else {
-      if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
-        this.canvas.width = frame.width;
-        this.canvas.height = frame.height;
-        this.imageData = null;
-      }
-      if (!this.imageData || this.imageData.width !== frame.width) {
-        this.imageData = this.ctx.createImageData(frame.width, frame.height);
-      }
-      this.imageData.data.set(frame.rgba);
-      this.ctx.putImageData(this.imageData, 0, 0);
     }
-    // Integer-camera raster + a compositor translate: motion is continuous but
-    // sprites are never resampled, so small details do not shimmer.
-    const [sx, sy] = this.cameraSubpixel();
-    const cssPerSource = (this.canvas.clientWidth || 320) / 320;
-    this.canvas.style.transform = `translate3d(${(-sx * cssPerSource).toFixed(3)}px, ${(-sy * cssPerSource).toFixed(3)}px, 0)`;
+    if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
+      this.canvas.width = frame.width;
+      this.canvas.height = frame.height;
+      this.imageData = null;
+    }
+    this.ctx.drawImage(world, 0, 0, frame.width, frame.height,
+                       -1 - sx, -1 - sy, frame.width + 2, frame.height + 2);
+    if (hud && hudFrame) {
+      this.ctx.drawImage(hud, 0, 0, hudFrame.width, hudFrame.height,
+                         -1, -1, frame.width + 2, frame.height + 2);
+    }
+    // The HUD layer is screen-fixed; a CSS sub-pixel transform would move it
+    // again, so no transform here.
+    this.canvas.style.transform = '';
     return { width: frame.width, height: frame.height };
   }
 

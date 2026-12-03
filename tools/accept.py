@@ -161,6 +161,10 @@ def build_checks(args):
         ["node", "tests/browser/safearea.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"SAFE_AREA_PORT": "4622"}, artifacts=[("safearea", "test-results/safearea")],
         evidence=("safearea.json", "01-safe-area-map.png", "02-map-in-safe-area.png"))
+    add("browser-hud-stability", "Browser: screen-fixed HUD while the map pans",
+        ["node", "tests/browser/hud-stability.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
+        env={"HUD_STABILITY_PORT": "4627"}, artifacts=[("hud-stability", "test-results/hud-stability")],
+        evidence=("hud-stability.json", "01-hud-stable.png"))
     add("browser-onboarding", "Browser: install offer and ROM screens (.gen/.zip)",
         ["node", "tests/browser/onboarding.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"ONBOARD_PORT": "4619"}, artifacts=[("onboarding", "test-results/onboarding")],
