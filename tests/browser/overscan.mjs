@@ -3,9 +3,10 @@
 // at the edge and edge-row units can be brought away from the HUD. Proves the
 // clamp extension on all four edges, that the overscan strip outside the
 // playable rectangle stays pure black (the world raster is masked at the mission
-// rectangle, cut straight at the white border), that taps/orders inside the
-// rectangle still land on the visible world, and that zoom + camera reset stay
-// consistent.
+// rectangle, cut straight at the grey border) on ALL FOUR sides — the map data
+// contains unreachable terrain above/below the rectangle too, which used to leak
+// past the grey top line — that taps/orders inside the rectangle still land on
+// the visible world, and that zoom + camera reset stay consistent.
 //
 //   DUNE_ROM="/path/to/Dune (USA).gen" node tests/browser/overscan.mjs
 import fs from 'node:fs';
@@ -197,6 +198,71 @@ try {
   const centerBorder = await readBorder();
   if (centerBorder.cols.length || centerBorder.rows.length) note(`map-frame border is visible in the map centre: cols=${centerBorder.cols.length} rows=${centerBorder.rows.length}`);
   await shot('00-center.png');
+
+  // 0. Playfield mask contract: the black surround must cover the top and the
+  //    bottom overscan strip as well, not just the left/right columns. The game
+  //    keeps real (but unreachable) terrain outside the scrollable mission
+  //    rectangle there; the user saw the map continue above the grey top line.
+  //    To make this deterministic on any map, temporarily move the rectangle
+  //    edge words ($E3FC/$E3FE) so the mission rectangle sits inside the map
+  //    terrain, read the composed expanded frame, then restore the words. This
+  //    is presentation-only: no game tick runs between the write and the read.
+  const maskContract = await page.evaluate(() => {
+    const host = window.__DUNE_HOST;
+    if (!host?.expandedFrame || !host?.cameraDebug || !host?.abi?.fields) return { error: 'host lacks the expanded frame' };
+    const fields = host.abi.fields;
+    const base = host.exports.dune_cpu_ptr() + fields.OFF_RAM;
+    const view = new DataView(host.memory.buffer);
+    const word = (offset) => view.getUint16(base + offset, false);
+    const put = (offset, value) => view.setUint16(base + offset, value, false);
+    const camera = host.cameraDebug();
+    const probe = host.expandedFrame();
+    if (!camera?.map || !probe || !(camera.worldHeight > 0)) return { error: 'mission expanded frame missing' };
+    const yMin = word(0xe3fc), yMax = word(0xe3fe);
+    const stats = (frame, edge) => {
+      const { width: w, height: h, rgba } = frame;
+      const px = w / camera.worldWidth;
+      const py = h / camera.worldHeight;
+      const left = Math.round((word(0xe400) - camera.left) * px);
+      const right = Math.round((word(0xe402) + 320 - camera.left) * px);
+      const top = Math.round((word(0xe3fc) - camera.top) * py);
+      const bottom = Math.round((word(0xe3fe) + 224 - camera.top) * py);
+      const nonBlack = (x, y) => { const i = (y * w + x) * 4; return rgba[i] + rgba[i + 1] + rgba[i + 2] > 24; };
+      const band = (x0, x1, y0, y1) => {
+        let total = 0, bad = 0;
+        for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y += 2) {
+          for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x += 2) { total += 1; if (nonBlack(x, y)) bad += 1; }
+        }
+        return { total, bad };
+      };
+      // Middle band: away from the native HUD blocks (credits/buildings at the
+      // right, minimap at the bottom right) and from the DOM buttons.
+      const x0 = Math.round(w * 0.30), x1 = Math.round(w * 0.70);
+      if (edge === 'top') return { top, bottom, above: band(x0, x1, 0, top - 3), inside: band(x0, x1, top + 4, Math.min(h - 1, top + 120)) };
+      return { top, bottom, below: band(x0, x1, bottom + 3, Math.min(h - 1, bottom + 190)) };
+    };
+    let topStats = null, bottomStats = null;
+    const rectTopWorld = camera.top + Math.round(camera.worldHeight * 0.45);
+    put(0xe3fc, rectTopWorld);              // rectangle top below the map island
+    try { const frame = host.expandedFrame(); if (frame) topStats = stats(frame, 'top'); } finally { put(0xe3fc, yMin); }
+    const rectBottomWorld = camera.top + Math.round(camera.worldHeight * 0.30);
+    put(0xe3fe, rectBottomWorld - 224);      // rectangle bottom above the map island
+    try { const frame = host.expandedFrame(); if (frame) bottomStats = stats(frame, 'bottom'); } finally { put(0xe3fe, yMax); }
+    return { restored: word(0xe3fc) === yMin && word(0xe3fe) === yMax, top: topStats, bottom: bottomStats };
+  });
+  console.log('mask contract:', JSON.stringify(maskContract));
+  if (maskContract.error) note(`playfield mask contract unavailable: ${maskContract.error}`);
+  else {
+    if (!maskContract.restored) note('playfield mask contract did not restore $E3FC/$E3FE');
+    const top = maskContract.top, bottom = maskContract.bottom;
+    if (!top || top.above.total < 200) note('playfield mask contract: no top overscan strip sampled');
+    else {
+      if (top.above.bad > top.above.total * 0.01) note(`top overscan strip above the mission rectangle is not black: ${top.above.bad}/${top.above.total} non-black pixels (unreachable map terrain leaks past the top line)`);
+      if (top.inside.total > 200 && top.inside.bad < top.inside.total * 0.25) note(`playfield mask over-blackened the map inside the rectangle: ${top.inside.bad}/${top.inside.total} non-black pixels`);
+    }
+    if (!bottom || bottom.below.total < 200) note('playfield mask contract: no bottom overscan strip sampled');
+    else if (bottom.below.bad > bottom.below.total * 0.01) note(`bottom overscan strip below the mission rectangle is not black: ${bottom.below.bad}/${bottom.below.total} non-black pixels`);
+  }
 
   // 1. Pan to each extreme and check the clamp + that the view reaches past the
   //    mission rectangle by the overscan margin (visible black strip).

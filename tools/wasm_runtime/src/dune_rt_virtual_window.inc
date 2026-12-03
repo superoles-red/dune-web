@@ -214,7 +214,12 @@ static void dune_expanded_black(uint8_t *dst, size_t pixels) {
  * mission rectangle: black surround, straight edge, HUD still on top (the mask
  * is applied before the HUD composite). Rectangle = native camera clamp words
  * ($E400/$E402, $E3FC/$E3FE) plus the native 320x224 viewport, exactly like the
- * white border line in the frontend. */
+ * white border line in the frontend.
+ *
+ * All four strips must be blacked: the map data may contain real-but-unreachable
+ * terrain above/below the scrollable rectangle too (the user saw the map
+ * continue past the grey top line). Rows outside the vertical span of the
+ * rectangle are therefore filled completely, not just left/right of it. */
 static void dune_expanded_playfield_mask(uint8_t *dst, int w, int h, const CPU *c,
                                          const DuneLayout *layout, double out_world_scale) {
     if (!c || !layout || !(out_world_scale > 0.0) || w <= 0 || h <= 0) return;
@@ -239,10 +244,13 @@ static void dune_expanded_playfield_mask(uint8_t *dst, int w, int h, const CPU *
     uint32_t *pixels = (uint32_t *)dst;
     for (int y = 0; y < h; ++y) {
         uint32_t *row = pixels + (size_t)y * (size_t)w;
-        int x0 = (y >= top && y < bottom) ? left : 0;
-        int x1 = (y >= top && y < bottom) ? right : w;
-        for (int x = 0; x < x0; ++x) row[x] = black;
-        for (int x = x1; x < w; ++x) row[x] = black;
+        if (y < top || y >= bottom) {
+            /* Entire row is outside the mission rectangle (top/bottom overscan). */
+            for (int x = 0; x < w; ++x) row[x] = black;
+            continue;
+        }
+        for (int x = 0; x < left; ++x) row[x] = black;
+        for (int x = right; x < w; ++x) row[x] = black;
     }
 }
 
