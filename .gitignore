@@ -32,3 +32,6 @@ web/runtime/
 web/py-src/wasm_emitter/
 web/py-src/abi.json
 web/py-src/game-reference.json
+
+# generated service-worker pre-cache list (built by tools/bundle_web.py / stamp_web.py)
+web/shell-assets.json

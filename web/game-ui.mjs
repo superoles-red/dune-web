@@ -734,17 +734,11 @@ export class GameInterface {
   // and publisher/title fades remain part of the unmodified original video.
   return {source:this.homeFrameValid?this.homeFrame:this.art.part('title-complete-without-choices','screen'),sourceKey:'home-static',cacheHome:false};
  }
- applyHomeUpdate(){
-  if(!this.pendingGameUpdate||this.homeUpdateStarted||this.view!=='home'||this.busy||this.pendingScreen||this.curtain?.active||this.dialog?.active||this.fileBusy||this.fileImportInProgress||typeof this.platform?.updateGame!=='function')return false;
-  if(this.platform.snapshot?.().online===false)return false;
-  // A verified waiting package or an older pinned document sets this flag.
-  // Settled Home has no live mission to interrupt; every other view defers it.
-  this.homeUpdateStarted=true;this.pendingGameUpdate=false;
-  try{this.platform.updateGame({automatic:true});return true;}
-  catch(error){console.warn('Dune automatic update:',error);return false;}
- }
  render(now){
-  if(this.applyHomeUpdate())return;
+  // An available update is applied by the service worker on the next cold
+  // launch; never re-download the whole offline package over a slow network
+  // while the player is just trying to start the game. The manual UPDATE GAME
+  // action remains in FILES & OFFLINE for players who want it now.
   this.curtain.paint(now);this.building.render(now);this.tutorial?.render?.(now);
   if(!this.element.hidden){
    const a=this.art,s=this.visibleNative||{},scene=s.scene;let source=null,sourceKey='',home=false,cacheHome=false;

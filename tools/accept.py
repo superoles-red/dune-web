@@ -165,6 +165,10 @@ def build_checks(args):
         ["node", "tests/browser/hud-stability.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"HUD_STABILITY_PORT": "4627"}, artifacts=[("hud-stability", "test-results/hud-stability")],
         evidence=("hud-stability.json", "01-hud-stable.png"))
+    add("browser-startup-latency", "Browser: warm shell start does not wait for the network",
+        ["node", "tests/browser/startup-latency.mjs"], group="browser", needs=("bundle", "chrome"),
+        env={"STARTUP_PORT": "4628"}, artifacts=[("startup-latency", "test-results/startup-latency")],
+        evidence=("startup-latency.json", "01-warm-start.png"))
     add("browser-onboarding", "Browser: install offer and ROM screens (.gen/.zip)",
         ["node", "tests/browser/onboarding.mjs"], group="browser", needs=("rom", "bundle", "chrome"),
         env={"ONBOARD_PORT": "4619"}, artifacts=[("onboarding", "test-results/onboarding")],

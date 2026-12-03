@@ -200,6 +200,13 @@ img,svg{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
       });
     }).catch(function () { register(); });
   });
+  // Fill the service-worker shell cache in the background after the worker is
+  // active: the next launch starts from cache even on a slow network (VPN).
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.ready.then(function (registration) {
+      if (registration.active) registration.active.postMessage({ type: 'DUNE_PRECACHE' });
+    }).catch(function () {});
+  });
 })();
 </script>
 <script id="byop-errors">
