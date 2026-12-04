@@ -17,9 +17,9 @@
 // Nothing here contains game data: the ROM, `game.wasm` and the generated state
 // live in the player's browser only.
 
-import { DuneHost } from './host/host.mjs?v=538795c27322';
-import { installationKind, isInstalledWindow } from './browser-features.mjs?v=538795c27322';
-import { extractRomFromZip } from './rom-zip.mjs?v=538795c27322';
+import { DuneHost } from './host/host.mjs?v=517e849c8337';
+import { installationKind, isInstalledWindow } from './browser-features.mjs?v=517e849c8337';
+import { extractRomFromZip } from './rom-zip.mjs?v=517e849c8337';
 
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
@@ -1778,7 +1778,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (uiCue || uiCueStarting || !host.audio?.enabled || !host.uiModule || !state.romSha) return;
       uiCueStarting = (async () => {
         try {
-          const { UiCue } = await import('./host/ui-cue.mjs?v=538795c27322');
+          const { UiCue } = await import('./host/ui-cue.mjs?v=517e849c8337');
           const cue = new UiCue({
             host,
             audio: host.audio,
@@ -1950,7 +1950,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       setStatus('error', 'shell import did not finish');
       window.__BYOP_ERROR__ = 'shell import did not finish';
     }, 45000);
-    await import('./shell.js?v=538795c27322');
+    await import('./shell.js?v=517e849c8337');
     clearTimeout(shellWatchdog);
     // Reference startup shows the native intro first and only then the HTML
     // home screen. Hide the frontend UI (the canvas stays visible) until the

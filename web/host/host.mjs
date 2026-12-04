@@ -12,7 +12,7 @@
  * the runtime's 1 MiB ``dune_rt_rom_buffer()`` and never leaves memory.
  *
  * Usage (browser):
- *   import { DuneHost } from './host.mjs?v=538795c27322';
+ *   import { DuneHost } from './host.mjs?v=517e849c8337';
  *   const host = new DuneHost({ canvas: document.querySelector('canvas') });
  *   await host.init({ gameUrl: '/.local/wasm-full/game.wasm' });
  *   await host.loadRomFromBytes(romBytes);   // ROM -> dune_rt_rom_buffer()
@@ -27,9 +27,9 @@ import {
   appendFunctions,
   installGameTable,
   cString,
-} from '../runtime/loader.mjs?v=538795c27322';
-import { DuneAudio } from './audio.mjs?v=538795c27322';
-import { planStepBlock } from './step-planner.mjs?v=538795c27322';
+} from '../runtime/loader.mjs?v=517e849c8337';
+import { DuneAudio } from './audio.mjs?v=517e849c8337';
+import { planStepBlock } from './step-planner.mjs?v=517e849c8337';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;

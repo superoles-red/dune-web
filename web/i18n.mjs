@@ -1,4 +1,4 @@
-import {UI_RU,ACCESSIBLE_EN} from './locale-ui-ru.mjs?v=538795c27322';
+import {UI_RU,ACCESSIBLE_EN} from './locale-ui-ru.mjs?v=517e849c8337';
 
 export const LANGUAGE_KEY='dune-sega-language-v1';
 export const LANGUAGES=[{code:'en',label:'English'},{code:'ru',label:'Русский'}];
