@@ -1,5 +1,5 @@
-import {CAMPAIGN_KEY,CONTINUE_KEY,normalizeProgress,validHouse,validMission} from './campaign-state.mjs?v=2c507b8b3f38';
-import {LANGUAGE_KEY} from './i18n.mjs?v=2c507b8b3f38';
+import {CAMPAIGN_KEY,CONTINUE_KEY,normalizeProgress,validHouse,validMission} from './campaign-state.mjs?v=538795c27322';
+import {LANGUAGE_KEY} from './i18n.mjs?v=538795c27322';
 
 // Only the web envelope is new. The payload remains the exact existing native
 // serializer's bytes; exporting/importing does not execute or patch game code.

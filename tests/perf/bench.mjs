@@ -47,6 +47,8 @@ function parseArgs(argv) {
     else if (key === '--label') { args.label = value; i += 1; }
     else if (key === '--scenarios') { args.scenarios = value.split(',').map((s) => s.trim()).filter(Boolean); i += 1; }
     else if (key === '--seconds') { args.seconds = Number(value); i += 1; }
+    else if (key === '--state') { args.state = value; i += 1; }
+    else if (key === '--capture-state') { args.captureState = value; i += 1; }
     else if (key === '--repeat') { args.repeat = Math.max(1, Number(value) || 1); i += 1; }
     else if (key === '--headed') args.headed = true;
     else if (key === '--throttle') { args.throttle = Number(value); i += 1; }
@@ -67,6 +69,8 @@ function usage() {
   --seconds <n>        override each scenario duration
   --repeat <n>         whole-session repeats (default 1)
   --throttle <n>       CDP CPU throttling (default 4 for phone proxy)
+  --state <file>       legacy map: load a DSAV v2 save instead of the demo state
+  --capture-state <f>  new build: navigate to mission 1 and save host.saveState()
   --headed             run headed Chrome
 `);
 }
@@ -353,8 +357,8 @@ async function loadApp(page, args) {
     // The old reference has no BYOP picker. Seed its legacy save slot with the
     // shipped Harkonnen demo map and open the legacy path: this is the closest
     // apples-to-apples map presentation (no HTML UI, SDL canvas visible).
-    const demoPath = path.join(OLD_WEB, 'demo-harkonnen.state.bin');
-    if (!fs.existsSync(demoPath)) throw new Error(`old demo state missing: ${demoPath}`);
+    const demoPath = args.state ? path.resolve(args.state) : path.join(OLD_WEB, 'demo-harkonnen.state.bin');
+    if (!fs.existsSync(demoPath)) throw new Error(`old map state missing: ${demoPath}`);
     const demo = fs.readFileSync(demoPath).toString('base64');
     await page.addInitScript(({ key, value }) => {
       try { localStorage.setItem(key, value); } catch { /* ignore */ }
@@ -726,6 +730,23 @@ async function main() {
   await cdp.send('Performance.enable');
   if (args.throttle !== 0) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: args.throttle || 4 });
+  }
+
+  if (args.captureState) {
+    try {
+      await loadApp(page, args);
+      await waitHome(page);
+      await reachMission(page, args);
+      await waitMap(page, args);
+      const bytes = await page.evaluate(() => Array.from(window.__DUNE_HOST.saveState()));
+      fs.writeFileSync(path.resolve(args.captureState), Buffer.from(bytes));
+      console.log(`[perf] captured ${bytes.length} bytes -> ${path.resolve(args.captureState)}`);
+    } finally {
+      await Promise.race([context.close().catch(() => {}), sleep(5000)]);
+      if (browser) await Promise.race([browser.close().catch(() => {}), sleep(5000)]);
+      await server.stop();
+    }
+    process.exit(0);
   }
 
   const allRuns = [];

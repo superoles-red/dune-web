@@ -10,7 +10,7 @@
  * always one build (the old network-first strategy made every launch wait for
  * the network and could mix builds).
  */
-const VERSION = 'dune-byop-2c507b8b3f38';
+const VERSION = 'dune-byop-538795c27322';
 const SHELL_CACHE = VERSION;
 const ASSET_CACHE = VERSION + '-assets';
 const IMMUTABLE_PREFIXES = [

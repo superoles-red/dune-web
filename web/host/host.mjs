@@ -12,7 +12,7 @@
  * the runtime's 1 MiB ``dune_rt_rom_buffer()`` and never leaves memory.
  *
  * Usage (browser):
- *   import { DuneHost } from './host.mjs?v=2c507b8b3f38';
+ *   import { DuneHost } from './host.mjs?v=538795c27322';
  *   const host = new DuneHost({ canvas: document.querySelector('canvas') });
  *   await host.init({ gameUrl: '/.local/wasm-full/game.wasm' });
  *   await host.loadRomFromBytes(romBytes);   // ROM -> dune_rt_rom_buffer()
@@ -27,9 +27,9 @@ import {
   appendFunctions,
   installGameTable,
   cString,
-} from '../runtime/loader.mjs?v=2c507b8b3f38';
-import { DuneAudio } from './audio.mjs?v=2c507b8b3f38';
-import { planStepBlock } from './step-planner.mjs?v=2c507b8b3f38';
+} from '../runtime/loader.mjs?v=538795c27322';
+import { DuneAudio } from './audio.mjs?v=538795c27322';
+import { planStepBlock } from './step-planner.mjs?v=538795c27322';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
@@ -484,6 +484,21 @@ export class DuneHost {
     return this.touch;
   }
 
+  /**
+   * Advance a block of translated instructions.  The runtime's C loop keeps
+   * the same per-instruction input observers but avoids a JS->wasm call for
+   * every instruction; the JS loop remains as a fallback for older runtimes.
+   */
+  #runSteps(count) {
+    const bulk = this.exports?.dune_rt_web_steps;
+    if (typeof bulk === 'function' && this.touch?.attached && this.touchStepping) {
+      bulk(count);
+      return;
+    }
+    const step = this.stepFunction();
+    for (let i = 0; i < count; i += 1) step();
+  }
+
   /** The step function the host loop should use (touch observers when attached). */
   stepFunction() {
     if (this.touch?.attached && this.touchStepping && typeof this.exports?.dune_rt_web_step === 'function') {
@@ -501,7 +516,7 @@ export class DuneHost {
     let done = 0;
     while (done < total) {
       const block = Math.min(8192, total - done);
-      for (let i = 0; i < block; i += 1) step();
+      this.#runSteps(block);
       done += block;
       this.metrics.steps += block;
       this.#syncCpu();
@@ -607,7 +622,7 @@ export class DuneHost {
         const remaining = target - this.metrics.masterCycles;
         const block = planStepBlock(remaining, this.avgCyclesPerInstruction);
         const beforeCycles = this.metrics.masterCycles;
-        for (let i = 0; i < block; i += 1) step();
+        this.#runSteps(block);
         this.#syncCpu();
         if (block > 1) {
           // Track the real master cycles per translated instruction.  The CPU

@@ -35,7 +35,10 @@ const DEFAULT_WORKLET_URL = new URL('./audio-worklet.js', import.meta.url);
 
 /** Requested jitter cushion: 1024 frames per chunk, 2 chunks of backlog. */
 const DEFAULT_CHUNK_FRAMES = 1024;
-const DEFAULT_TARGET_FRAMES = 4096;
+// 4096 frames (85.3 ms) still under-ran at a 4x CPU throttle when the map
+// saturated the main thread; 6144 frames (128 ms) stays below the old SDL
+// jitter buffer and survives a screenshot/GC-scale stall.
+const DEFAULT_TARGET_FRAMES = 6144;
 const MAX_TARGET_FRAMES = 8192;
 const MIN_TARGET_FRAMES = 1024;
 
