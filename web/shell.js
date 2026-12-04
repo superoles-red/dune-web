@@ -1,18 +1,18 @@
-import {MapGestures,placementEdgeVelocity} from './gestures.mjs?v=20261113-feedback';
-import {bindMapInput} from './map-input.mjs?v=20261113-feedback';
-import {OrderInput} from './order-input.mjs?v=20261113-feedback';
-import {PlacementMode,placementWorldToScreen} from './placement-mode.mjs?v=20261113-feedback';
-import {PanInertia} from './pan-inertia.mjs?v=20261113-feedback';
-import {NativeArt} from './native-ui.mjs?v=20261123-support';
-import {GameInterface} from './game-ui.mjs?v=20261123-install-first';
-import {validHouse,validMission} from './campaign-state.mjs';
-import {contextAction} from './context-action.mjs?v=20261113-feedback';
-import {OrderFeedback} from './order-feedback.mjs?v=20261113-feedback';
-import {NativeAudioBridge} from './native-audio.mjs?v=20261113-feedback';
-import {AudioSettings} from './audio-settings.mjs?v=20261113-feedback';
-import {browserFeatures,isAppleMobile} from './browser-features.mjs?v=20261123-install-first';
-import {localDiagnostics} from './install-gate.mjs?v=20261123-install-first';
-import {bindAppViewport,showFullscreenControl} from './viewport.mjs?v=20261123-map-safe-area';
+import {MapGestures,placementEdgeVelocity} from './gestures.mjs?v=c8833eb25623';
+import {bindMapInput} from './map-input.mjs?v=c8833eb25623';
+import {OrderInput} from './order-input.mjs?v=c8833eb25623';
+import {PlacementMode,placementWorldToScreen} from './placement-mode.mjs?v=c8833eb25623';
+import {PanInertia} from './pan-inertia.mjs?v=c8833eb25623';
+import {NativeArt} from './native-ui.mjs?v=c8833eb25623';
+import {GameInterface} from './game-ui.mjs?v=c8833eb25623';
+import {validHouse,validMission} from './campaign-state.mjs?v=c8833eb25623';
+import {contextAction} from './context-action.mjs?v=c8833eb25623';
+import {OrderFeedback} from './order-feedback.mjs?v=c8833eb25623';
+import {NativeAudioBridge} from './native-audio.mjs?v=c8833eb25623';
+import {AudioSettings} from './audio-settings.mjs?v=c8833eb25623';
+import {browserFeatures,isAppleMobile} from './browser-features.mjs?v=c8833eb25623';
+import {localDiagnostics} from './install-gate.mjs?v=c8833eb25623';
+import {bindAppViewport,showFullscreenControl} from './viewport.mjs?v=c8833eb25623';
 
 // The original SDL host names its engine. Keep the game's public page title
 // independent of that host metadata, including later pause/stop title writes.
@@ -290,7 +290,7 @@ function pollState(){
   if(!legacyMode)syncTargetMode(camera,campaign);
   if(!legacyMode)orderFeedback.observe(latestActions,{blocked:!ready||!!gameUI?.capturesInput});
   if(qaMode){document.getElementById('target-state').textContent=JSON.stringify({...targetMode.snapshot(),pendingReadyYard});document.getElementById('campaign-state').textContent=JSON.stringify(campaign);document.getElementById('building-ui-state').textContent=JSON.stringify(building);document.getElementById('interface-state').textContent=JSON.stringify(gameUI?.debug()||{});}
-  const canvasVisible=legacyMode||!gameUI||gameUI.element.hidden&&!gameUI.building.active&&!gameUI.tutorial?.active;if(ready&&canvasVisible!==lastCanvasVisible){lastCanvasVisible=canvasVisible;Module._dune_web_canvas_visible?.(canvasVisible?1:0);}
+  const canvasVisible=legacyMode||!gameUI||gameUI.element.hidden&&!gameUI.building.active&&!gameUI.tutorial?.active;if(ready&&canvasVisible!==lastCanvasVisible){lastCanvasVisible=canvasVisible;Module._dune_web_canvas_visible?.(canvasVisible?1:0);window.__DUNE_HOST?.setCanvasVisible?.(canvasVisible);if(canvasVisible)window.__DUNE_HOST?.refreshPresentation?.();}
   menuButton.hidden=!ready||!camera.map||!!gameUI?.capturesInput;
   syncFullscreenControl();
   const action=contextAction(latestActions);actionPanel.hidden=!!gameUI?.capturesInput||!camera.map||(!action&&!targetMode.active);actionButton.hidden=!action||targetMode.active;
@@ -311,13 +311,23 @@ function placementFrame(now){
   if(dt&&(vx||vy)){Module._dune_web_pan?.(-vx*dt,-vy*dt);counters.edgePans++;}
   Module._dune_web_placement_move?.(p.x,p.y);
 }
-if(inputCheckMode)import('./input-check.mjs?v=20261113-feedback').then(({mountInputCheck})=>{
+if(inputCheckMode)import('./input-check.mjs?v=c8833eb25623').then(({mountInputCheck})=>{
  inputCheck=mountInputCheck({canvas,read:()=>({taps:counters.taps,selectRequests:counters.selectRequests,commandRequests:counters.commandRequests,pan:counters.panEvents,inertia:panInertia.active,mode:gestures.mode,lastTap:lastMapTap,lastOrder:latestActions.lastOrder,special:latestActions.special,unitSpecial:latestActions.unitSpecial,bAvailable:latestActions.bAvailable,bKind:latestActions.bKind,orders:orders.snapshot(),selected:{kind:latestActions.selected?.kind||'none',id:latestActions.selected?.id,type:latestActions.selected?.type},ready,capturesInput:!!gameUI?.capturesInput,camera:{map:latestCamera.map,css:[latestCamera.cssWidth,latestCamera.cssHeight],output:[latestCamera.outputWidth,latestCamera.outputHeight],left:latestCamera.left,top:latestCamera.top,scale:latestCamera.scale,queued:latestCamera.queuedClicks}})});
 }).catch(e=>console.warn('Input diagnostic unavailable:',e.message));
-setInterval(pollState,20); // faster route/scene detection for menu transitions
+// Poll fast only while a legacy route/curtain is actually transitioning; idle
+// menu/map polling does not need 50 Hz. The old port used 50 ms; 16 ms was only
+// needed to catch short native transitions, which now get it explicitly.
+let pollTimer=0;
+const schedulePollState=()=>{
+ if(pollTimer)clearTimeout(pollTimer);pollTimer=0;
+ const busy=!!(gameUI?.pendingScreen||gameUI?.busy||gameUI?.nativeBusy||gameUI?.curtain?.active);
+ pollTimer=setTimeout(()=>{pollTimer=0;pollState();schedulePollState();},busy?16:50);
+};
+schedulePollState();
+window.addEventListener('beforeunload',()=>{if(pollTimer)clearTimeout(pollTimer);});
 if(!qaMode)setInterval(()=>saveGame(true),30000);
 bindAppViewport({onResize:({topInset})=>{mapHudTopInset=topInset;resizeGame();}});resizeGame();requestAnimationFrame(placementFrame);
-if(legacyMode){document.getElementById('launch').hidden=false;if(qaMode)import('./qa.mjs');}
+if(legacyMode){document.getElementById('launch').hidden=false;if(qaMode)import('./qa.mjs?v=c8833eb25623');}
 else (async()=>{try{
  // Decode the native runtime while the original PNG interface is loading.
  // If compilation wins the race, hold only this fresh boot until its interface
@@ -332,5 +342,5 @@ else (async()=>{try{
  window.__BYOP_SHELL_STAGE__='campaign';await gameUI.loadCampaign();window.__BYOP_SHELL_STAGE__='decorate';targetConfirmView=art.decorate(targetConfirm,'PLACE');targetCancelView=art.decorate(targetCancel,'CLEAR',{back:true});art.decorate(menuButton,'MENU',{ariaLabel:'Пауза — меню игры (Start)'});const fullscreenView=art.decorate(fullscreenButton,'',{ariaLabel:'FULL SCREEN'});platform.subscribe(s=>fullscreenView.update('',{ariaLabel:s.fullscreen?'EXIT FULL SCREEN':'FULL SCREEN'}));syncFullscreenControl();actionView=art.decorate(actionButton,'REPEAT',{ariaLabel:'Повторить производство'});
  window.__BYOP_SHELL_STAGE__='finish';if(startup)startup.finish();else document.getElementById('launch').hidden=true;window.__BYOP_SHELL_STAGE__='finished';pollState();
  orderFeedback.load().catch(e=>console.warn('Original order feedback unavailable:',e.message));
- if(qaMode){const {installModernQA}=await import('./qa-modern.mjs');await installModernQA({Module,startEngine,loadPayload,ui:gameUI,pollState});}
+ if(qaMode){const {installModernQA}=await import('./qa-modern.mjs?v=c8833eb25623');await installModernQA({Module,startEngine,loadPayload,ui:gameUI,pollState});}
 }catch(e){console.error(e);window.__BYOP_SHELL_STAGE__='error:'+e.message;status.textContent='Не удалось подготовить интерфейс: '+e.message;startup?.fail();document.getElementById('launch').hidden=false;}})();

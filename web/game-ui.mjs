@@ -1,17 +1,17 @@
-import {CampaignStore,HOUSE_NAMES,MISSION_COUNT,validHouse,validMission,canStart} from './campaign-state.mjs';
-import {BuildingInterface} from './building-ui.mjs?v=20261123-support';
-import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=20261123-support';
-import {ScreenTransition} from './screen-transition.mjs?v=20261113-feedback';
-import {NativeConfirmation} from './confirm-dialog.mjs?v=20261123-install-first';
-import {displayMissionName} from './campaign-names.mjs';
-import {drawOptionsScene} from './options-layout.mjs';
-import {LANGUAGES} from './i18n.mjs?v=20261123-support';
+import {CampaignStore,HOUSE_NAMES,MISSION_COUNT,validHouse,validMission,canStart} from './campaign-state.mjs?v=c8833eb25623';
+import {BuildingInterface} from './building-ui.mjs?v=c8833eb25623';
+import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=c8833eb25623';
+import {ScreenTransition} from './screen-transition.mjs?v=c8833eb25623';
+import {NativeConfirmation} from './confirm-dialog.mjs?v=c8833eb25623';
+import {displayMissionName} from './campaign-names.mjs?v=c8833eb25623';
+import {drawOptionsScene} from './options-layout.mjs?v=c8833eb25623';
+import {LANGUAGES} from './i18n.mjs?v=c8833eb25623';
 
 const SUPPORT_URL='https://boosty.to/classicgamesports';
-import {drawLocalizedResults,drawLocalizedSceneLabels} from './localized-results.mjs';
-import {createSaveFile,parseSaveFile,commitSaveFile,MAX_SAVE_FILE_BYTES} from './save-files.mjs?v=20261123-map-safe-area';
-import {downloadSave,pickSaveFile} from './browser-features.mjs?v=20261123-install-first';
-import {composeControlsGuide,defaultControlsMode} from './controls-guide.mjs?v=20261113-feedback';
+import {drawLocalizedResults,drawLocalizedSceneLabels} from './localized-results.mjs?v=c8833eb25623';
+import {createSaveFile,parseSaveFile,commitSaveFile,MAX_SAVE_FILE_BYTES} from './save-files.mjs?v=c8833eb25623';
+import {downloadSave,pickSaveFile} from './browser-features.mjs?v=c8833eb25623';
+import {composeControlsGuide,defaultControlsMode} from './controls-guide.mjs?v=c8833eb25623';
 
 // Original Results loader $26C68 selects ROM table $26C5C by mission % 3.
 // The replacement for the password screen retains that same background.
@@ -50,7 +50,7 @@ export class GameInterface {
  async loadCampaign(){const r=await fetch('./ui-assets/campaign/manifest.json');if(!r.ok)throw Error('Campaign catalogue '+r.status);this.campaign=await r.json();}
  async prepareTutorial(){
   if(this.tutorial)return this.tutorial;
-  if(!this.tutorialPromise)this.tutorialPromise=import('./tutorial.mjs').then(({ModernTutorial})=>ModernTutorial.load({host:document.body,art:this.art,onBack:()=>this.closeTutorial(),onSound:()=>this.uiSound()})).then(guide=>(this.tutorial=guide)).catch(error=>{this.tutorialPromise=null;throw error;});
+  if(!this.tutorialPromise)this.tutorialPromise=import('./tutorial.mjs?v=c8833eb25623').then(({ModernTutorial})=>ModernTutorial.load({host:document.body,art:this.art,onBack:()=>this.closeTutorial(),onSound:()=>this.uiSound()})).then(guide=>(this.tutorial=guide)).catch(error=>{this.tutorialPromise=null;throw error;});
   return this.tutorialPromise;
  }
  languageChanged(){
@@ -714,7 +714,9 @@ export class GameInterface {
   const raw=this.Module._dune_web_frame_rgb?.(),ptr=resultLabels?(this.Module._dune_web_results_frame_rgb?.()||raw):sceneLabels?(this.Module._dune_web_localized_scene_frame_rgb?.()||raw):textless?(this.Module._dune_web_readonly_textless_frame_rgb?.()||raw):raw;
   if(resultLabels){try{const p=this.Module._dune_web_results_overlay_json?.();this.resultsOverlay=p?JSON.parse(this.Module.UTF8ToString(p)):null;}catch{this.resultsOverlay=null;}}else this.resultsOverlay=null;
   if(sceneLabels){try{const p=this.Module._dune_web_localized_scene_overlay_json?.();this.sceneOverlay=p?JSON.parse(this.Module.UTF8ToString(p)):null;}catch{this.sceneOverlay=null;}}else this.sceneOverlay=null;
-  this.overlayPaintKey=JSON.stringify([this.resultsOverlay&&[this.resultsOverlay.labelMask,this.resultsOverlay.labelInk,this.resultsOverlay.rankInk,this.resultsOverlay.rankVisible,this.resultsOverlay.rank],this.sceneOverlay?.lines]);
+  // Only the localized results/scene overlays need a paint key; the common
+  // home/menu path used to stringify two undefineds every displayed frame.
+  this.overlayPaintKey=(resultLabels||sceneLabels)?JSON.stringify([this.resultsOverlay&&[this.resultsOverlay.labelMask,this.resultsOverlay.labelInk,this.resultsOverlay.rankInk,this.resultsOverlay.rankVisible,this.resultsOverlay.rank],this.sceneOverlay?.lines]):'';
   if(textless&&this.liveText&&this.textFrame)this.textFrame.update(this.Module,raw,320,224);
   const ok=this.frame.update(this.Module,ptr,this.Module._dune_web_frame_width?.()||320,this.Module._dune_web_frame_height?.()||224);if(ok)this.frameReadKey=key;return ok;
  }

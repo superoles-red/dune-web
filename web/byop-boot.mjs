@@ -17,9 +17,9 @@
 // Nothing here contains game data: the ROM, `game.wasm` and the generated state
 // live in the player's browser only.
 
-import { DuneHost } from './host/host.mjs';
-import { installationKind, isInstalledWindow } from './browser-features.mjs';
-import { extractRomFromZip } from './rom-zip.mjs';
+import { DuneHost } from './host/host.mjs?v=c8833eb25623';
+import { installationKind, isInstalledWindow } from './browser-features.mjs?v=c8833eb25623';
+import { extractRomFromZip } from './rom-zip.mjs?v=c8833eb25623';
 
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
@@ -1268,6 +1268,7 @@ function installMapBorder(host) {
   let rect = null;
   let rectReadAt = 0;
   let lastActive = null;
+  let lastKey = '';
   const readRect = () => {
     try {
       const fields = host.abi?.fields || {};
@@ -1282,17 +1283,33 @@ function installMapBorder(host) {
     } catch { return null; }
   };
   const clear = () => {
-    if (overlay.width) ctx.clearRect(0, 0, overlay.width, overlay.height);
+    // Only the active->hidden transition needs work. The previous version
+    // cleared the full physical canvas every rAF even after the layer was
+    // hidden, which burned battery in every menu/pause screen.
+    if (lastActive === true && overlay.width) ctx.clearRect(0, 0, overlay.width, overlay.height);
     if (lastActive !== false) overlay.style.display = 'none';
     lastActive = false;
+    lastKey = '';
   };
   const draw = () => {
     const ui = window.__DUNE_UI__;
     const hostRef = window.__DUNE_HOST || host;
-    const camera = ui && ui.view === 'native' && ui.displayed === 'map' && hostRef?.cameraDebug ? hostRef.cameraDebug() : null;
+    const active = !!ui && ui.view === 'native' && ui.displayed === 'map';
+    if (!active) { clear(); return; }
+    const camera = hostRef?.cameraDebug ? hostRef.cameraDebug() : null;
     if (!camera || !camera.map || !(camera.worldWidth > 0) || !(camera.scale > 0)) { clear(); return; }
     const bounds = canvas.getBoundingClientRect();
     if (!(bounds.width > 0) || !(bounds.height > 0)) { clear(); return; }
+    const size = `${canvas.width}:${canvas.height}`;
+    const key = [
+      size, camera.cameraX, camera.cameraY, camera.left, camera.top, camera.scale,
+      camera.minimap?.visible, camera.minimap?.x, camera.minimap?.y,
+      camera.minimap?.width, camera.minimap?.height,
+    ].join(':');
+    // Direct runtime pans (tests, adapters) do not go through the host camera
+    // version, so the cheap camera JSON is still consulted; only the expensive
+    // full-screen clear/draw is skipped while the camera is unchanged.
+    if (lastActive === true && lastKey === key) return;
     // object-fit: contain letterboxes when the backing aspect differs from the
     // CSS box (native 320x224 frames). The border only makes sense when the
     // expanded world raster fills the box, so require matching aspects.
@@ -1304,6 +1321,7 @@ function installMapBorder(host) {
     if (overlay.height !== canvas.height) overlay.height = canvas.height;
     if (lastActive !== true) overlay.style.display = 'block';
     lastActive = true;
+    lastKey = key;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     const sx = overlay.width / bounds.width;
     const sy = overlay.height / bounds.height;
@@ -1384,7 +1402,19 @@ function attachFacade(Module, host) {
   // same); camera/tap adapters then see real CSS pixels.
   Module._dune_web_zoom = (...args) => {
     window.__BYOP_ZOOM_AT__ = performance.now();
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
     return exports.dune_web_zoom(...args);
+  };
+  // The legacy shell calls the raw runtime exports for inertia/edge panning;
+  // tell the host so the expanded map can switch to 60 fps while the camera is
+  // actually moving (and back to 30 fps in idle).
+  Module._dune_web_pan = (...args) => {
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
+    return exports.dune_web_pan(...args);
+  };
+  Module._dune_web_begin = (...args) => {
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
+    return exports.dune_web_begin(...args);
   };
 
   Module._dune_web_resize = (width, height) => {
@@ -1658,7 +1688,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     // The legacy frontend owns the #canvas now: the host keeps emulating and
     // re-frames the native 320x224 screen (expanded overview on the mission map)
     // like the old SDL presentation did.
-    host.setPresentation?.('auto');
+    host.setPresentation?.('native');
     // SPEC docs/specs/map-presentation.md: the old engine keeps the canvas at
     // physical (CSS x DPR) resolution and lets the GPU nearest-scale the world
     // raster texture. Reproduce that: compose the expanded frame at the world
@@ -1689,7 +1719,9 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         window.__BYOP_HIDPI__ = -1;
       } catch (error) { console.warn('[byop] world-raster frame unavailable:', error.message); }
     }
-    host.expandedIntervalMs = 16; // old SDL presentation ran at display refresh
+    // The map is redrawn at 30 fps in idle and 60 fps only while the camera
+    // moves (host.noteCameraMotion); the old SDL presentation ran at refresh.
+    host.expandedIntervalMs = 33;
 
     // Respect the player's saved MUSIC/SOUND levels instead of forcing 100%.
     const savedAudioLevels = () => {
@@ -1758,7 +1790,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (uiCue || uiCueStarting || !host.audio?.enabled || !host.uiModule || !state.romSha) return;
       uiCueStarting = (async () => {
         try {
-          const { UiCue } = await import('./host/ui-cue.mjs');
+          const { UiCue } = await import('./host/ui-cue.mjs?v=c8833eb25623');
           const cue = new UiCue({
             host,
             audio: host.audio,
@@ -1930,7 +1962,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       setStatus('error', 'shell import did not finish');
       window.__BYOP_ERROR__ = 'shell import did not finish';
     }, 45000);
-    await import('./shell.js');
+    await import('./shell.js?v=c8833eb25623');
     clearTimeout(shellWatchdog);
     // Reference startup shows the native intro first and only then the HTML
     // home screen. Hide the frontend UI (the canvas stays visible) until the
@@ -2107,7 +2139,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     const renderTimer = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host) return;
-      host.expandedIntervalMs = ui.view === 'native' ? 16 : 40;
+      host.expandedIntervalMs = 33;
       // Keep the map presentation sticky. Deriving it from cameraDebug().map
       // every frame made the host flip between the expanded frame and the
       // native 320x224 frame; the canvas backing size changed with it, which is
@@ -2122,7 +2154,11 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // instead of the full-screen adapted presentation the old build shows.
       const state = ui.state || {};
       if (!worldPresented && MISSION_LOAD_SCENES.has(state.scene)) worldCameraDirty = true;
-      const world = ui.view === 'native' && (!!state.battlePresentation || state.scene === 'map');
+      // The terminal movie is deliberately letterboxed like the reference;
+      // the victory/defeat flyover above it is the full-screen adapted world.
+      const terminalMovie = state.scene === 'victory_movie' || state.scene === 'defeat_movie';
+      const world = ui.view === 'native'
+        && (state.scene === 'map' || (!!state.battlePresentation && !terminalMovie));
       if (world !== worldPresented) {
         worldPresented = world;
         // The reference engine re-centres the adapted camera from the native
@@ -2134,9 +2170,10 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         if (world && worldCameraDirty) {
           worldCameraDirty = false;
           try { host.exports?.dune_web_reset_view_camera?.(); } catch { /* older runtime */ }
+          try { host.noteCameraMotion?.(); } catch { /* older host */ }
         }
       }
-      host.setPresentation?.(world ? 'expanded' : 'auto');
+      host.setPresentation?.(world ? 'expanded' : 'native');
     }, 250);
     window.addEventListener('beforeunload', () => clearInterval(renderTimer));
     const traceTimer = setInterval(() => {

@@ -1,6 +1,6 @@
-import {nativeSizeForRatio} from './base-prototype/layout.mjs';
-import {buildingLayoutFor,occupiedBuildingRows} from './building-layout.mjs';
-import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=20261123-support';
+import {nativeSizeForRatio} from './base-prototype/layout.mjs?v=c8833eb25623';
+import {buildingLayoutFor,occupiedBuildingRows} from './building-layout.mjs?v=c8833eb25623';
+import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=c8833eb25623';
 
 export class BuildingInterface {
  constructor({art,Module,resumeAudio,confirmation=null,resolvePointerKind=kind=>kind}){

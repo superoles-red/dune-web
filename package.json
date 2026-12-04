@@ -17,6 +17,7 @@
     "test:audio": "node --test tests/host/audio.test.mjs",
     "accept": "python3 tools/accept.py",
     "accept:quick": "python3 tools/accept.py --quick",
+    "perf": "node tests/perf/bench.mjs",
     "test:audio-latency": "node --test tests/host/audio-latency.test.mjs tests/host/ui-cue.test.mjs tests/host/host-clock.test.mjs",
     "test:audio-continuity": "node tests/browser/audio-no-dip.mjs",
     "test:tap-start": "node tests/browser/tap-to-start.mjs",
