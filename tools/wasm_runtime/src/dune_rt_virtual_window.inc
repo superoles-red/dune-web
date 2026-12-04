@@ -646,4 +646,12 @@ EMSCRIPTEN_KEEPALIVE void dune_rt_web_step(void) {
     machine_step(&em_cpu);
 }
 
+/* Run a block of translated instructions without crossing the JS<->wasm
+   boundary for every instruction.  The same observers run before every step,
+   so input/latency semantics are identical to calling dune_rt_web_step(). */
+EMSCRIPTEN_KEEPALIVE void dune_rt_web_steps(int count) {
+    if (count < 0) return;
+    while (count-- > 0) dune_rt_web_step();
+}
+
 #endif /* DUNE_RT_VIRTUAL_WINDOW_INC */

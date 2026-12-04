@@ -88,6 +88,6 @@
   "memory_pages": 1024,
   "pointer_bits": 32,
   "rom_bytes": 1048576,
-  "runtime_bytes": 905901,
-  "runtime_sha256": "c5c35e0f7485cdac85fd44956101607130f8c3ddd488a81b364cf1aec2f79d28"
+  "runtime_bytes": 905960,
+  "runtime_sha256": "c4fc9e18b395eeadaf660494aa993214d52300f251aa0bb90972e1f407b79364"
 }
