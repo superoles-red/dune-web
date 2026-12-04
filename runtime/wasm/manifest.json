@@ -2,18 +2,18 @@
   "format": 1,
   "kind": "dune-runtime-wasm",
   "generated_by": "tools/wasm_runtime/build_runtime.py",
-  "generated_at_utc": "2026-12-03T12:14:31Z",
+  "generated_at_utc": "2026-12-04T03:47:07Z",
   "game": "Dune — The Battle for Arrakis (USA)",
   "runtime_version": 2,
   "wasm": {
     "file": "runtime.wasm",
-    "sha256": "1cf72a7c6fd602af25cd529d22133ce4822060e47ecb58fb5dd73831d560bf81",
-    "bytes": 905528,
+    "sha256": "c5c35e0f7485cdac85fd44956101607130f8c3ddd488a81b364cf1aec2f79d28",
+    "bytes": 905901,
     "deterministic": true,
     "determinism": {
       "deterministic": true,
-      "first_sha256": "1cf72a7c6fd602af25cd529d22133ce4822060e47ecb58fb5dd73831d560bf81",
-      "second_sha256": "1cf72a7c6fd602af25cd529d22133ce4822060e47ecb58fb5dd73831d560bf81",
+      "first_sha256": "c5c35e0f7485cdac85fd44956101607130f8c3ddd488a81b364cf1aec2f79d28",
+      "second_sha256": "c5c35e0f7485cdac85fd44956101607130f8c3ddd488a81b364cf1aec2f79d28",
       "note": "Two consecutive wasm-ld links from identical objects."
     }
   },
@@ -103,16 +103,16 @@
     "abi_fill_sha256": "a576a0cd764c6034c4cdf1e667f1bb92d1ff421f996aba61ab7f149b786d9956",
     "loader_template_sha256": "768047e37a5ed4f977629c62406c8bc7cf6433df04d78a56ce9ba79cf3e80b8a",
     "stub_game_source_sha256": "00df926f2fb4fa70f0092fb4542624e09b8ea66a8dccfd91ebd9d8465c9e29e5",
-    "virtual_window_inc_sha256": "24d333b5a68ca7f67e768eb478e9c0991f0f8e21c57ad2aa8226dc4763517360",
+    "virtual_window_inc_sha256": "852a7cd29a8dc4cc6a1805571416dcfeca4022c045786f82fc5b6049db173ce1",
     "abi_spec_sha256": "7424a1faf939a33c72ba77eb9c03978fdf5002e3442cfa6282908ce14d24b159"
   },
   "data_check": {
     "rom_embedded": false,
     "rom_buffer": "allocated by dune_rt_init() via malloc",
     "rom_capacity": 1048576,
-    "wasm_data_segment_bytes": 104165,
-    "wasm_data_segments": 120,
-    "wasm_largest_data_segment_bytes": 39841,
+    "wasm_data_segment_bytes": 104213,
+    "wasm_data_segments": 119,
+    "wasm_largest_data_segment_bytes": 39885,
     "memory_section": false,
     "size_limit_bytes": 4194304
   },
@@ -1369,17 +1369,17 @@
       "SERIAL_NOT_IMPLEMENTED": 12,
       "VDP_ACCESS": 13,
       "Z80_PERIPHERAL": 14,
-      "ADDR_CPU": 380072,
-      "ADDR_RAM": 380150,
-      "ADDR_Z80_RAM": 741952,
-      "ADDR_ROM": 19320152,
-      "ADDR_SAVE_BUFFER": 117920,
-      "ADDR_VDP_VRAM": 445736,
-      "ADDR_VDP_CRAM": 511272,
-      "ADDR_VDP_VSRAM": 511400,
-      "ADDR_VDP_FRAME": 511536,
-      "ADDR_GAME_TABLE": 904560,
-      "ADDR_ABI": 903984
+      "ADDR_CPU": 380104,
+      "ADDR_RAM": 380182,
+      "ADDR_Z80_RAM": 741984,
+      "ADDR_ROM": 19320184,
+      "ADDR_SAVE_BUFFER": 117952,
+      "ADDR_VDP_VRAM": 445768,
+      "ADDR_VDP_CRAM": 511304,
+      "ADDR_VDP_VSRAM": 511432,
+      "ADDR_VDP_FRAME": 511568,
+      "ADDR_GAME_TABLE": 904592,
+      "ADDR_ABI": 904016
     },
     "abi_hash": "14d5224d5955ea978a783821e60bf3f141b2a4415e291d39b19f1f22e7d648a0",
     "hash_verified": true
@@ -1405,7 +1405,7 @@
         "emcc",
         "--version"
       ],
-      "seconds": 0.3,
+      "seconds": 0.43,
       "returncode": 0
     },
     {
@@ -1428,7 +1428,7 @@
         "-o",
         "<build>/obj/runtime.o"
       ],
-      "seconds": 1.66,
+      "seconds": 1.79,
       "returncode": 0
     },
     {
@@ -1443,7 +1443,7 @@
         "-o",
         "<build>/obj/audio.o"
       ],
-      "seconds": 1.13,
+      "seconds": 1.08,
       "returncode": 0
     },
     {
@@ -1470,7 +1470,7 @@
         "-o",
         "<build>/runtime.wasm"
       ],
-      "seconds": 1.21,
+      "seconds": 1.2,
       "returncode": 0
     },
     {
@@ -1489,7 +1489,7 @@
         "-o",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.16,
+      "seconds": 0.14,
       "returncode": 0
     },
     {
@@ -1513,7 +1513,7 @@
         "<build>/stub_game.wasm",
         "<build>/obj/stub_game.o"
       ],
-      "seconds": 0.15,
+      "seconds": 0.14,
       "returncode": 0
     },
     {
@@ -1550,7 +1550,7 @@
         "-o",
         "<build>/runtime.determinism-2.wasm"
       ],
-      "seconds": 1.06,
+      "seconds": 1.0,
       "returncode": 0
     }
   ],

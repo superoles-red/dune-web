@@ -356,6 +356,19 @@ static void dune_expanded_world(uint8_t *dst, int w, int h, const uint8_t *src, 
     double rounded = (double)((int)(scale + 0.5));
     if (offset_x == 0.0 && offset_y == 0.0 && scale >= 1.0 && fabs(scale - rounded) < 1e-9) {
         int step = (int)rounded;
+        if (step == 1) {
+            /* The phone path composes at the world raster's own resolution
+               (divisor -1): this is a plain row copy.  The old per-pixel loop
+               spent a cross-row division for every pixel; the memset/byte
+               stores were a measurable part of the map's C time. */
+            int copy_w = w < sw ? w : sw;
+            for (int y = 0; y < h && y < sh; ++y) {
+                memcpy(dst + (size_t)y * (size_t)w * 4u,
+                       src + (size_t)y * (size_t)sw * 4u,
+                       (size_t)copy_w * 4u);
+            }
+            return;
+        }
         for (int y = 0; y < h; ++y) {
             int sy = y / step;
             if (sy >= sh) break;
@@ -445,6 +458,15 @@ static void dune_expanded_hud(uint8_t *dst, int w, int h, const uint8_t *ui,
             unsigned alpha = ui[s + 3u];
             if (!alpha) continue;
             size_t d = ((size_t)y * (size_t)w + (size_t)x) * 4u;
+            if (alpha == 255u) {
+                /* The native HUD/text/brackets are opaque for almost every
+                   pixel; skip the divide-heavy source-over math. */
+                dst[d] = ui[s];
+                dst[d + 1u] = ui[s + 1u];
+                dst[d + 2u] = ui[s + 2u];
+                dst[d + 3u] = 255u;
+                continue;
+            }
             /* Source-over with a destination that may be transparent (the HUD
                layer buffer) or opaque (a world frame). The weights match the
                old opaque-only blend when the destination alpha is 255. */
@@ -542,7 +564,13 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *dune_web_expanded_frame_rgba(void) {
     if (!view->pixels || !view->width || !view->height) return NULL;
     uint8_t *frame = dune_expanded_buffer(geometry.width, geometry.height);
     if (!frame) return NULL;
-    dune_expanded_black(frame, (size_t)geometry.width * (size_t)geometry.height);
+    /* When the world copy is an integer upscale that covers the whole output,
+       every pixel is overwritten below; a full-frame black memset first is
+       pure waste.  Keep it for downscale/cropped cases where gaps may remain. */
+    int world_covers = geometry.world_scale >= 1.0
+        && (double)view->width * geometry.world_scale + 1.0 >= (double)geometry.width
+        && (double)view->height * geometry.world_scale + 1.0 >= (double)geometry.height;
+    if (!world_covers) dune_expanded_black(frame, (size_t)geometry.width * (size_t)geometry.height);
     /* World sampling stays at the integer camera position (no per-pixel mixing,
        so small sprites do not shimmer). The fractional remainder is applied by
        the host to this frame only; the HUD layer is drawn without it. */
