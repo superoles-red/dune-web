@@ -228,6 +228,36 @@ try {
   //    the worklet must not record underruns and the output must be open again
   //    (gain 1, turbo off) once the map is back.
   const audioBefore = mapState.audio;
+  // Diagnostics for the audio-under-run gate: capture the bridge calls, worklet
+  // counter changes and long main-thread tasks across the pause round-trip so a
+  // failure explains itself instead of just printing two numbers.
+  await page.evaluate(() => {
+    const audio = window.__DUNE_HOST?.audio;
+    const watch = window.__AUDIO_ROUNDTRIP__ = { events: [], samples: [], longTasks: [] };
+    const t0 = performance.now();
+    const stamp = () => Math.round(performance.now() - t0);
+    for (const name of ['setTurbo', 'flush', 'resume', 'suspend']) {
+      const original = audio?.[name];
+      if (typeof original !== 'function') continue;
+      audio[name] = function (...args) {
+        watch.events.push({ t: stamp(), event: name, args: args.map((value) => String(value)), turbo: audio.turbo, gain: audio.gainLevel, underruns: audio.workletStats.underruns, queued: audio.workletStats.queued, primed: audio.workletStats.primed, muted: audio.workletStats.muted });
+        return original.apply(audio, args);
+      };
+    }
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) watch.longTasks.push({ t: stamp(), duration: Math.round(entry.duration) });
+      }).observe({ type: 'longtask', buffered: true });
+    } catch { /* longtask is diagnostic only */ }
+    watch.timer = setInterval(() => {
+      if (!audio) return;
+      const stats = audio.workletStats;
+      const last = watch.samples[watch.samples.length - 1];
+      if (!last || last.underruns !== stats.underruns) {
+        watch.samples.push({ t: stamp(), underruns: stats.underruns, underrunFrames: stats.underrunFrames, turbo: audio.turbo, gain: audio.gainLevel, queued: stats.queued, primed: stats.primed, muted: stats.muted, flushes: stats.flushes, context: audio.context?.state });
+      }
+    }, 20);
+  });
   // Remember the exact view the player leaves; returning from pause must not
   // re-centre the camera on the base (old reference keeps the player's view).
   const viewBeforePause = (await readState()).camera;
@@ -258,7 +288,8 @@ try {
     if (audioAfter?.turbo) note('audio stayed in turbo/muted after returning to the map');
     if (audioAfter && audioAfter.gain != null && audioAfter.gain < 0.95) note(`audio output gain did not recover after pause: ${audioAfter.gain}`);
     if (audioBefore.underruns != null && audioAfter?.underruns != null && audioAfter.underruns > audioBefore.underruns) {
-      note(`audio underruns during pause round-trip: ${audioBefore.underruns} -> ${audioAfter.underruns}`);
+      const diagnostics = await page.evaluate(() => { const watch = window.__AUDIO_ROUNDTRIP__; if (!watch) return null; clearInterval(watch.timer); return { samples: watch.samples, events: watch.events.filter((event) => event.event !== 'setTurbo' || event.args[0] === 'true'), longTasks: watch.longTasks }; });
+      note(`audio underruns during pause round-trip: ${audioBefore.underruns} -> ${audioAfter.underruns}; diagnostics=${JSON.stringify(diagnostics)}`);
     }
     if (audioAfter?.rms != null && !(audioAfter.rms > 50)) note(`no music after the pause round-trip: rms=${audioAfter.rms}`);
   }

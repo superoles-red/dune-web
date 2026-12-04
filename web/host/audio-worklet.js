@@ -63,6 +63,10 @@ class DunePcmProcessor extends AudioWorkletProcessor {
     this.primed = false;
     this.playing = true;
     this.muted = false;
+    // Turbo (covered transition) fades the device output and stops posting PCM;
+    // the ring plays out during the fade. Starvation in this window is
+    // intentional and must not be reported as an audible underrun.
+    this.draining = false;
     this.recoverFrames = 0; // >0 while recovering from an underrun
     this.startFade = 0;
     this.crossFade = 0;
@@ -133,18 +137,23 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       return;
     }
     if (message.type === 'flush') {
+      this.draining = false;
       this.resetQueue();
       this.flushes += 1;
       return;
     }
     if (message.type === 'playing') {
       this.playing = !!message.value;
-      if (!this.playing) this.resetQueue();
+      if (!this.playing) { this.draining = false; this.resetQueue(); }
       return;
     }
     if (message.type === 'muted') {
       this.muted = !!message.value;
-      if (this.muted) this.resetQueue();
+      if (this.muted) { this.draining = false; this.resetQueue(); }
+      return;
+    }
+    if (message.type === 'drain') {
+      this.draining = !!message.value;
       return;
     }
     if (message.type === 'target') {
@@ -225,6 +234,7 @@ class DunePcmProcessor extends AudioWorkletProcessor {
       sfxFrames: this.sfxFrames,
       primed: this.primed,
       muted: this.muted,
+      draining: this.draining,
       rateAdjust: this.rateAdjust,
       sourceRate: RUNTIME_RATE,
       sampleRate,
@@ -305,8 +315,10 @@ class DunePcmProcessor extends AudioWorkletProcessor {
             left[produced + k] = this.lastL * gain;
             right[produced + k] = this.lastR * gain;
           }
-          this.underruns += 1;
-          this.underrunFrames += remaining;
+          if (!this.draining) {
+            this.underruns += 1;
+            this.underrunFrames += remaining;
+          }
           this.count = 0;
           this.phase = 0;
           this.primed = false;

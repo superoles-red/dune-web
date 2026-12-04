@@ -8,7 +8,7 @@
  *
  * Latency contract (this is what the player hears):
  *   - the worklet is kept at a small, *stable* backlog (``targetFrames``,
- *     default 2048 frames = 42.7 ms) and its queue-depth servo removes the
+ *     default 4096 frames = 85.3 ms) and its queue-depth servo removes the
  *     slow producer/device clock drift that used to make the lag appear "out of
  *     nowhere" and stay;
  *   - the bridge posts only enough PCM to hold that backlog.  Audio produced
@@ -35,7 +35,7 @@ const DEFAULT_WORKLET_URL = new URL('./audio-worklet.js', import.meta.url);
 
 /** Requested jitter cushion: 1024 frames per chunk, 2 chunks of backlog. */
 const DEFAULT_CHUNK_FRAMES = 1024;
-const DEFAULT_TARGET_FRAMES = 2048;
+const DEFAULT_TARGET_FRAMES = 4096;
 const MAX_TARGET_FRAMES = 8192;
 const MIN_TARGET_FRAMES = 1024;
 
@@ -568,8 +568,10 @@ export class DuneAudio {
     if (on) {
       // Fade over ~120 ms while the 240 ms transition curtain turns black: the
       // player hears a musical fade-out instead of a hard cut. The worklet is
-      // only told that starvation is intended AFTER that fade: muting it now
-      // would drop the ring on the next quantum and cut the music hard.
+      // told immediately that the coming starvation is intentional (the ring
+      // plays out during the fade); muting/resetting it now would cut the music
+      // hard on the next quantum.
+      try { this.node?.port.postMessage({ type: 'drain', value: true }); } catch { /* audio optional */ }
       this.#applyGain(0, 0.12);
       this.muteTimer = setTimeout(() => {
         this.muteTimer = 0;
@@ -583,6 +585,7 @@ export class DuneAudio {
     // back in over 60 ms; the worklet itself fades in on re-prime.
     this.#cancelUnmute();
     this.flush({ smooth: false });
+    try { this.node?.port.postMessage({ type: 'drain', value: false }); } catch { /* audio optional */ }
     try { this.node?.port.postMessage({ type: 'muted', value: false }); } catch { /* audio optional */ }
     this.#applyGain(0, 0);
     this.unmuteTimer = setTimeout(() => {
