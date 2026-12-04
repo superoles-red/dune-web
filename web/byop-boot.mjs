@@ -17,9 +17,9 @@
 // Nothing here contains game data: the ROM, `game.wasm` and the generated state
 // live in the player's browser only.
 
-import { DuneHost } from './host/host.mjs?v=c37f958b7bcb';
-import { installationKind, isInstalledWindow } from './browser-features.mjs?v=c37f958b7bcb';
-import { extractRomFromZip } from './rom-zip.mjs?v=c37f958b7bcb';
+import { DuneHost } from './host/host.mjs?v=c8833eb25623';
+import { installationKind, isInstalledWindow } from './browser-features.mjs?v=c8833eb25623';
+import { extractRomFromZip } from './rom-zip.mjs?v=c8833eb25623';
 
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
@@ -1719,8 +1719,9 @@ async function startRom(romBytes, name, { saved = false } = {}) {
         window.__BYOP_HIDPI__ = -1;
       } catch (error) { console.warn('[byop] world-raster frame unavailable:', error.message); }
     }
-    // Normal mode requires 60 fps everywhere, including an idle map.
-    host.expandedIntervalMs = 16;
+    // The map is redrawn at 30 fps in idle and 60 fps only while the camera
+    // moves (host.noteCameraMotion); the old SDL presentation ran at refresh.
+    host.expandedIntervalMs = 33;
 
     // Respect the player's saved MUSIC/SOUND levels instead of forcing 100%.
     const savedAudioLevels = () => {
@@ -1789,7 +1790,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (uiCue || uiCueStarting || !host.audio?.enabled || !host.uiModule || !state.romSha) return;
       uiCueStarting = (async () => {
         try {
-          const { UiCue } = await import('./host/ui-cue.mjs?v=c37f958b7bcb');
+          const { UiCue } = await import('./host/ui-cue.mjs?v=c8833eb25623');
           const cue = new UiCue({
             host,
             audio: host.audio,
@@ -1961,7 +1962,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       setStatus('error', 'shell import did not finish');
       window.__BYOP_ERROR__ = 'shell import did not finish';
     }, 45000);
-    await import('./shell.js?v=c37f958b7bcb');
+    await import('./shell.js?v=c8833eb25623');
     clearTimeout(shellWatchdog);
     // Reference startup shows the native intro first and only then the HTML
     // home screen. Hide the frontend UI (the canvas stays visible) until the
@@ -2138,7 +2139,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
     const renderTimer = setInterval(() => {
       const ui = window.__DUNE_UI__;
       if (!ui || !host) return;
-      host.expandedIntervalMs = 16;
+      host.expandedIntervalMs = 33;
       // Keep the map presentation sticky. Deriving it from cameraDebug().map
       // every frame made the host flip between the expanded frame and the
       // native 320x224 frame; the canvas backing size changed with it, which is
