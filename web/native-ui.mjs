@@ -1,7 +1,7 @@
 // Native PNG composition only. Game actions stay in the original runtime.
-import {GameLanguage} from './i18n.mjs?v=20261123-support';
-import {loadAssetImage,loadAssetJSON,runAssetPool} from './asset-loader.mjs?v=20261113-feedback';
-import {loadRuntimeAtlas} from './runtime-atlas.mjs?v=20261113-feedback';
+import {GameLanguage} from './i18n.mjs?v=2c507b8b3f38';
+import {loadAssetImage,loadAssetJSON,runAssetPool} from './asset-loader.mjs?v=2c507b8b3f38';
+import {loadRuntimeAtlas} from './runtime-atlas.mjs?v=2c507b8b3f38';
 export class NativeArt {
  constructor({storage}={}){this.images=new Map();this.alpha=new Map();this.inkAtlases=new Map();this.flags=new Map();this.buttonViews=new Set();this.pressedViews=new Set();this.language=new GameLanguage({storage});this.ready=false;this.language.onChange(()=>{for(const v of this.buttonViews)v.draw();});for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{for(const v of [...this.pressedViews])v.release();},true);}
  async load({onProgress=()=>{},atlas=true}={}){

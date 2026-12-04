@@ -1,4 +1,4 @@
-import {layoutFor} from './base-prototype/layout.mjs';
+import {layoutFor} from './base-prototype/layout.mjs?v=2c507b8b3f38';
 
 // Presentation only: preserve every occupied native cell's row/column and all
 // internal holes. Empty trailing native capacity does not create huge buttons.

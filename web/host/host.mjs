@@ -12,7 +12,7 @@
  * the runtime's 1 MiB ``dune_rt_rom_buffer()`` and never leaves memory.
  *
  * Usage (browser):
- *   import { DuneHost } from './host.mjs';
+ *   import { DuneHost } from './host.mjs?v=2c507b8b3f38';
  *   const host = new DuneHost({ canvas: document.querySelector('canvas') });
  *   await host.init({ gameUrl: '/.local/wasm-full/game.wasm' });
  *   await host.loadRomFromBytes(romBytes);   // ROM -> dune_rt_rom_buffer()
@@ -27,9 +27,9 @@ import {
   appendFunctions,
   installGameTable,
   cString,
-} from '../runtime/loader.mjs';
-import { DuneAudio } from './audio.mjs';
-import { planStepBlock } from './step-planner.mjs';
+} from '../runtime/loader.mjs?v=2c507b8b3f38';
+import { DuneAudio } from './audio.mjs?v=2c507b8b3f38';
+import { planStepBlock } from './step-planner.mjs?v=2c507b8b3f38';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
@@ -104,9 +104,13 @@ export class DuneHost {
     this.lastSerial = -1;
     this.audio = new DuneAudio({ host: this });
     this.presentation = 'auto';        // 'auto' | 'native' | 'expanded'
-    this.expandedIntervalMs = 33;      // expanded overview redraw budget (~30 fps)
+    this.expandedIntervalMs = 33;      // expanded overview redraw budget in idle
     this.expandedPhysical = false;     // draw the world-raster frame onto a DPR canvas
     this.lastExpandedAt = 0;
+    this.lastHudAt = 0;
+    this.lastCameraMotionAt = -1e9;
+    this.cameraVersion = 0;
+    this.canvasVisible = true;
     this.lastFrameWidth = 0;
     this.lastFrameHeight = 0;
     this.frameCount = 0;
@@ -653,8 +657,12 @@ export class DuneHost {
       if (this.presentation === 'building') {
         /* app-owned frame */
       } else if (expanded) {
-        if (now - this.lastExpandedAt >= this.expandedIntervalMs) {
-          this.drawExpandedFrame();
+        // 60 fps only while the camera is actually moving; 30 fps in idle.
+        // The HUD layer is screen-fixed and needs no 60 fps at all.
+        const motion = now - this.lastCameraMotionAt < 250;
+        const interval = motion ? 16 : this.expandedIntervalMs;
+        if (now - this.lastExpandedAt >= interval) {
+          this.drawExpandedFrame({ withHud: now - this.lastHudAt >= 33 });
           this.lastExpandedAt = now;
         }
       } else if (this.metrics.renderedFrames !== this.lastSerial) {
@@ -689,9 +697,25 @@ export class DuneHost {
     return this.expandedPhysical;
   }
 
+  /** The HTML shell can cover the canvas with an opaque screen. */
+  setCanvasVisible(visible) {
+    this.canvasVisible = !!visible;
+    return this.canvasVisible;
+  }
+
+  /** Mark a host-side camera change (pan/zoom/reset) for the border overlay. */
+  noteCameraMotion() {
+    this.cameraVersion += 1;
+    this.lastCameraMotionAt = performance.now();
+    return this.cameraVersion;
+  }
+
   setPresentation(mode) {
     if (!['auto', 'native', 'expanded', 'building'].includes(mode)) throw new HostError(`unknown presentation ${mode}`);
+    if (this.presentation === mode) return this.presentation;
     this.presentation = mode;
+    this.lastExpandedAt = 0;
+    this.lastHudAt = 0;
     this.refreshPresentation();
     return this.presentation;
   }
@@ -707,8 +731,9 @@ export class DuneHost {
 
   /** Redraw the current view immediately (after a pan/zoom or scene change). */
   refreshPresentation() {
+    this.noteCameraMotion();
     if (this.presentation === 'expanded' || (this.presentation === 'auto' && this.#missionMap())) {
-      const drawn = this.drawExpandedFrame();
+      const drawn = this.drawExpandedFrame({ withHud: true });
       this.lastExpandedAt = performance.now();
       if (drawn) return 'expanded';
     }
@@ -771,6 +796,9 @@ export class DuneHost {
 
   /** Copy the hardware RGB frame to the canvas (RGB24 -> ImageData RGBA). */
   drawFrame() {
+    // A screen-owned scene (home/options/pause) covers the canvas; the legacy
+    // UI reads the same wasm frame itself, so drawing it here is pure waste.
+    if (!this.canvasVisible) return false;
     if (this.canvas && this.canvas.style.transform) this.canvas.style.transform = '';
     const { width, height } = this.frameSize();
     if (!this.canvas || !this.ctx || !width || !height) return false;
@@ -872,6 +900,7 @@ export class DuneHost {
       this.touch.dragging = false;
       return 0;
     }
+    this.noteCameraMotion();
     const begun = this.exports.dune_web_begin(x, y);
     this.touch.dragging = !!begun;
     return begun;
@@ -884,6 +913,7 @@ export class DuneHost {
    */
   panCamera(dx, dy) {
     if (!this.exports?.dune_web_pan) return 0;
+    this.noteCameraMotion();
     return this.exports.dune_web_pan(dx, dy);
   }
 
@@ -903,6 +933,7 @@ export class DuneHost {
     if (!this.exports?.dune_web_pan) return 0;
     const auto = !this.touch.dragging;
     if (auto && !this.beginPan()) return 0;
+    this.noteCameraMotion();
     const result = this.exports.dune_web_pan(dx, dy);
     if (auto) this.endPan();
     return result;
@@ -916,6 +947,7 @@ export class DuneHost {
    */
   zoomCamera(factor, anchorX = this.touch.width / 2, anchorY = this.touch.height / 2) {
     if (!this.exports?.dune_web_zoom) return 0;
+    this.noteCameraMotion();
     return this.exports.dune_web_zoom(factor, anchorX, anchorY);
   }
 
@@ -971,7 +1003,7 @@ export class DuneHost {
    * at a fixed position. Baking the HUD into the translated frame made the
    * credits/building panel and the minimap brackets shake during a drag.
    */
-  drawExpandedFrame() {
+  drawExpandedFrame({ withHud = true } = {}) {
     const frame = this.expandedFrame();
     if (!frame || !this.canvas || !this.ctx) return null;
     // Upload the world frame before composing the HUD: both exports share one
@@ -985,17 +1017,26 @@ export class DuneHost {
         state.data = null;
       }
       const offCtx = state.canvas.getContext('2d', { alpha });
-      if (!state.data) state.data = offCtx.createImageData(source.width, source.height);
-      state.data.data.set(source.rgba);
-      offCtx.putImageData(state.data, 0, 0);
+      // The RGBA frame already lives in wasm memory. ImageData accepts a
+      // Uint8ClampedArray view, so putImageData can read it directly: this
+      // removes the full-frame data.set() copy (about 0.9 MB x 2 per map
+      // frame) without changing a single pixel.
+      const data = new Uint8ClampedArray(source.rgba.buffer, source.rgba.byteOffset, source.rgba.byteLength);
+      offCtx.putImageData(new ImageData(data, source.width, source.height), 0, 0);
       return state.canvas;
     };
     const world = put('expandedOffscreen', frame, false);
     let hud = null;
     let hudFrame = null;
-    if (typeof this.expandedHudFrame === 'function') {
+    if (withHud && typeof this.expandedHudFrame === 'function') {
       hudFrame = this.expandedHudFrame();
       if (hudFrame) hud = put('expandedHudOffscreen', hudFrame, true);
+      if (hud) this.lastHudAt = performance.now();
+    } else if (this.expandedHudOffscreen?.canvas) {
+      // Keep the screen-fixed HUD for this frame; it changes slowly (credits,
+      // minimap brackets), so 30 fps is visually indistinguishable.
+      hud = this.expandedHudOffscreen.canvas;
+      hudFrame = { width: hud.width, height: hud.height };
     }
     const [sx, sy] = this.cameraSubpixel();
     this.ctx.imageSmoothingEnabled = false;

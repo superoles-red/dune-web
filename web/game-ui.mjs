@@ -1,17 +1,17 @@
-import {CampaignStore,HOUSE_NAMES,MISSION_COUNT,validHouse,validMission,canStart} from './campaign-state.mjs';
-import {BuildingInterface} from './building-ui.mjs?v=20261123-support';
-import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=20261123-support';
-import {ScreenTransition} from './screen-transition.mjs?v=20261113-feedback';
-import {NativeConfirmation} from './confirm-dialog.mjs?v=20261123-install-first';
-import {displayMissionName} from './campaign-names.mjs';
-import {drawOptionsScene} from './options-layout.mjs';
-import {LANGUAGES} from './i18n.mjs?v=20261123-support';
+import {CampaignStore,HOUSE_NAMES,MISSION_COUNT,validHouse,validMission,canStart} from './campaign-state.mjs?v=2c507b8b3f38';
+import {BuildingInterface} from './building-ui.mjs?v=2c507b8b3f38';
+import {LiveNativeFrame,dragScroll} from './native-ui.mjs?v=2c507b8b3f38';
+import {ScreenTransition} from './screen-transition.mjs?v=2c507b8b3f38';
+import {NativeConfirmation} from './confirm-dialog.mjs?v=2c507b8b3f38';
+import {displayMissionName} from './campaign-names.mjs?v=2c507b8b3f38';
+import {drawOptionsScene} from './options-layout.mjs?v=2c507b8b3f38';
+import {LANGUAGES} from './i18n.mjs?v=2c507b8b3f38';
 
 const SUPPORT_URL='https://boosty.to/classicgamesports';
-import {drawLocalizedResults,drawLocalizedSceneLabels} from './localized-results.mjs';
-import {createSaveFile,parseSaveFile,commitSaveFile,MAX_SAVE_FILE_BYTES} from './save-files.mjs?v=20261123-map-safe-area';
-import {downloadSave,pickSaveFile} from './browser-features.mjs?v=20261123-install-first';
-import {composeControlsGuide,defaultControlsMode} from './controls-guide.mjs?v=20261113-feedback';
+import {drawLocalizedResults,drawLocalizedSceneLabels} from './localized-results.mjs?v=2c507b8b3f38';
+import {createSaveFile,parseSaveFile,commitSaveFile,MAX_SAVE_FILE_BYTES} from './save-files.mjs?v=2c507b8b3f38';
+import {downloadSave,pickSaveFile} from './browser-features.mjs?v=2c507b8b3f38';
+import {composeControlsGuide,defaultControlsMode} from './controls-guide.mjs?v=2c507b8b3f38';
 
 // Original Results loader $26C68 selects ROM table $26C5C by mission % 3.
 // The replacement for the password screen retains that same background.
@@ -50,7 +50,7 @@ export class GameInterface {
  async loadCampaign(){const r=await fetch('./ui-assets/campaign/manifest.json');if(!r.ok)throw Error('Campaign catalogue '+r.status);this.campaign=await r.json();}
  async prepareTutorial(){
   if(this.tutorial)return this.tutorial;
-  if(!this.tutorialPromise)this.tutorialPromise=import('./tutorial.mjs').then(({ModernTutorial})=>ModernTutorial.load({host:document.body,art:this.art,onBack:()=>this.closeTutorial(),onSound:()=>this.uiSound()})).then(guide=>(this.tutorial=guide)).catch(error=>{this.tutorialPromise=null;throw error;});
+  if(!this.tutorialPromise)this.tutorialPromise=import('./tutorial.mjs?v=2c507b8b3f38').then(({ModernTutorial})=>ModernTutorial.load({host:document.body,art:this.art,onBack:()=>this.closeTutorial(),onSound:()=>this.uiSound()})).then(guide=>(this.tutorial=guide)).catch(error=>{this.tutorialPromise=null;throw error;});
   return this.tutorialPromise;
  }
  languageChanged(){
