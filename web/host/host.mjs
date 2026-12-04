@@ -12,7 +12,7 @@
  * the runtime's 1 MiB ``dune_rt_rom_buffer()`` and never leaves memory.
  *
  * Usage (browser):
- *   import { DuneHost } from './host.mjs?v=517e849c8337';
+ *   import { DuneHost } from './host.mjs?v=c8833eb25623';
  *   const host = new DuneHost({ canvas: document.querySelector('canvas') });
  *   await host.init({ gameUrl: '/.local/wasm-full/game.wasm' });
  *   await host.loadRomFromBytes(romBytes);   // ROM -> dune_rt_rom_buffer()
@@ -27,9 +27,9 @@ import {
   appendFunctions,
   installGameTable,
   cString,
-} from '../runtime/loader.mjs?v=517e849c8337';
-import { DuneAudio } from './audio.mjs?v=517e849c8337';
-import { planStepBlock } from './step-planner.mjs?v=517e849c8337';
+} from '../runtime/loader.mjs?v=c8833eb25623';
+import { DuneAudio } from './audio.mjs?v=c8833eb25623';
+import { planStepBlock } from './step-planner.mjs?v=c8833eb25623';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
@@ -813,7 +813,18 @@ export class DuneHost {
   drawFrame() {
     // A screen-owned scene (home/options/pause) covers the canvas; the legacy
     // UI reads the same wasm frame itself, so drawing it here is pure waste.
-    if (!this.canvasVisible) return false;
+    // Keep the backing size in the native 320x224 contract (the terminal movie
+    // gate checks it) without doing the pixel conversion.
+    if (!this.canvasVisible) {
+      const { width, height } = this.frameSize();
+      if (this.canvas && width && height
+        && (this.canvas.width !== width || this.canvas.height !== height)) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+        this.imageData = null;
+      }
+      return false;
+    }
     if (this.canvas && this.canvas.style.transform) this.canvas.style.transform = '';
     const { width, height } = this.frameSize();
     if (!this.canvas || !this.ctx || !width || !height) return false;

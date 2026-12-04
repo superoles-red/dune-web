@@ -17,9 +17,9 @@
 // Nothing here contains game data: the ROM, `game.wasm` and the generated state
 // live in the player's browser only.
 
-import { DuneHost } from './host/host.mjs?v=517e849c8337';
-import { installationKind, isInstalledWindow } from './browser-features.mjs?v=517e849c8337';
-import { extractRomFromZip } from './rom-zip.mjs?v=517e849c8337';
+import { DuneHost } from './host/host.mjs?v=c8833eb25623';
+import { installationKind, isInstalledWindow } from './browser-features.mjs?v=c8833eb25623';
+import { extractRomFromZip } from './rom-zip.mjs?v=c8833eb25623';
 
 const KNOWN_ROM_SHA256 = 'b1bbe73186e0902fa8b2db0f227bf306e3d6a80fe592f927d1aa9d60c0f335ba';
 const ROM_BYTES = 1048576;
@@ -1402,7 +1402,19 @@ function attachFacade(Module, host) {
   // same); camera/tap adapters then see real CSS pixels.
   Module._dune_web_zoom = (...args) => {
     window.__BYOP_ZOOM_AT__ = performance.now();
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
     return exports.dune_web_zoom(...args);
+  };
+  // The legacy shell calls the raw runtime exports for inertia/edge panning;
+  // tell the host so the expanded map can switch to 60 fps while the camera is
+  // actually moving (and back to 30 fps in idle).
+  Module._dune_web_pan = (...args) => {
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
+    return exports.dune_web_pan(...args);
+  };
+  Module._dune_web_begin = (...args) => {
+    try { window.__DUNE_HOST?.noteCameraMotion?.(); } catch { /* older host */ }
+    return exports.dune_web_begin(...args);
   };
 
   Module._dune_web_resize = (width, height) => {
@@ -1778,7 +1790,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       if (uiCue || uiCueStarting || !host.audio?.enabled || !host.uiModule || !state.romSha) return;
       uiCueStarting = (async () => {
         try {
-          const { UiCue } = await import('./host/ui-cue.mjs?v=517e849c8337');
+          const { UiCue } = await import('./host/ui-cue.mjs?v=c8833eb25623');
           const cue = new UiCue({
             host,
             audio: host.audio,
@@ -1950,7 +1962,7 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       setStatus('error', 'shell import did not finish');
       window.__BYOP_ERROR__ = 'shell import did not finish';
     }, 45000);
-    await import('./shell.js?v=517e849c8337');
+    await import('./shell.js?v=c8833eb25623');
     clearTimeout(shellWatchdog);
     // Reference startup shows the native intro first and only then the HTML
     // home screen. Hide the frontend UI (the canvas stays visible) until the
@@ -2142,7 +2154,11 @@ async function startRom(romBytes, name, { saved = false } = {}) {
       // instead of the full-screen adapted presentation the old build shows.
       const state = ui.state || {};
       if (!worldPresented && MISSION_LOAD_SCENES.has(state.scene)) worldCameraDirty = true;
-      const world = ui.view === 'native' && (!!state.battlePresentation || state.scene === 'map');
+      // The terminal movie is deliberately letterboxed like the reference;
+      // the victory/defeat flyover above it is the full-screen adapted world.
+      const terminalMovie = state.scene === 'victory_movie' || state.scene === 'defeat_movie';
+      const world = ui.view === 'native'
+        && (state.scene === 'map' || (!!state.battlePresentation && !terminalMovie));
       if (world !== worldPresented) {
         worldPresented = world;
         // The reference engine re-centres the adapted camera from the native
