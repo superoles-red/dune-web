@@ -1,5 +1,5 @@
 // Lossless transport only: each canvas contains the unchanged original PNG crop.
-import {loadAssetImage,loadAssetJSON} from './asset-loader.mjs?v=c8833eb25623';
+import {loadAssetImage,loadAssetJSON} from './asset-loader.mjs?v=c37f958b7bcb';
 
 export function atlasEntries(manifest,expected,width,height){
  if(manifest?.version!==1||manifest.path!=='runtime-atlas.png'||manifest.width!==width||manifest.height!==height||width<1||height<1||width>2048||height>2048)throw Error('Native graphics atlas dimensions differ');

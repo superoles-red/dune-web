@@ -12,7 +12,7 @@
  * the runtime's 1 MiB ``dune_rt_rom_buffer()`` and never leaves memory.
  *
  * Usage (browser):
- *   import { DuneHost } from './host.mjs?v=c8833eb25623';
+ *   import { DuneHost } from './host.mjs?v=c37f958b7bcb';
  *   const host = new DuneHost({ canvas: document.querySelector('canvas') });
  *   await host.init({ gameUrl: '/.local/wasm-full/game.wasm' });
  *   await host.loadRomFromBytes(romBytes);   // ROM -> dune_rt_rom_buffer()
@@ -27,9 +27,9 @@ import {
   appendFunctions,
   installGameTable,
   cString,
-} from '../runtime/loader.mjs?v=c8833eb25623';
-import { DuneAudio } from './audio.mjs?v=c8833eb25623';
-import { planStepBlock } from './step-planner.mjs?v=c8833eb25623';
+} from '../runtime/loader.mjs?v=c37f958b7bcb';
+import { DuneAudio } from './audio.mjs?v=c37f958b7bcb';
+import { planStepBlock } from './step-planner.mjs?v=c37f958b7bcb';
 
 const DEFAULT_RUNTIME_URL = new URL('../runtime/runtime.wasm', import.meta.url).href;
 const DEFAULT_GAME_URL = new URL('../../.local/wasm-full/game.wasm', import.meta.url).href;
@@ -104,7 +104,7 @@ export class DuneHost {
     this.lastSerial = -1;
     this.audio = new DuneAudio({ host: this });
     this.presentation = 'auto';        // 'auto' | 'native' | 'expanded'
-    this.expandedIntervalMs = 33;      // expanded overview redraw budget in idle
+    this.expandedIntervalMs = 16;      // the owner requires 60 fps in normal mode
     this.expandedPhysical = false;     // draw the world-raster frame onto a DPR canvas
     this.lastExpandedAt = 0;
     this.lastHudAt = 0;
@@ -672,12 +672,10 @@ export class DuneHost {
       if (this.presentation === 'building') {
         /* app-owned frame */
       } else if (expanded) {
-        // 60 fps only while the camera is actually moving; 30 fps in idle.
-        // The HUD layer is screen-fixed and needs no 60 fps at all.
-        const motion = now - this.lastCameraMotionAt < 250;
-        const interval = motion ? 16 : this.expandedIntervalMs;
-        if (now - this.lastExpandedAt >= interval) {
-          this.drawExpandedFrame({ withHud: now - this.lastHudAt >= 33 });
+        // Normal mode is 60 fps everywhere for the owner; Low Power Mode is
+        // an iOS-level cap we do not try to override.
+        if (now - this.lastExpandedAt >= this.expandedIntervalMs) {
+          this.drawExpandedFrame({ withHud: true });
           this.lastExpandedAt = now;
         }
       } else if (this.metrics.renderedFrames !== this.lastSerial) {

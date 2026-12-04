@@ -1,18 +1,18 @@
-import {MapGestures,placementEdgeVelocity} from './gestures.mjs?v=c8833eb25623';
-import {bindMapInput} from './map-input.mjs?v=c8833eb25623';
-import {OrderInput} from './order-input.mjs?v=c8833eb25623';
-import {PlacementMode,placementWorldToScreen} from './placement-mode.mjs?v=c8833eb25623';
-import {PanInertia} from './pan-inertia.mjs?v=c8833eb25623';
-import {NativeArt} from './native-ui.mjs?v=c8833eb25623';
-import {GameInterface} from './game-ui.mjs?v=c8833eb25623';
-import {validHouse,validMission} from './campaign-state.mjs?v=c8833eb25623';
-import {contextAction} from './context-action.mjs?v=c8833eb25623';
-import {OrderFeedback} from './order-feedback.mjs?v=c8833eb25623';
-import {NativeAudioBridge} from './native-audio.mjs?v=c8833eb25623';
-import {AudioSettings} from './audio-settings.mjs?v=c8833eb25623';
-import {browserFeatures,isAppleMobile} from './browser-features.mjs?v=c8833eb25623';
-import {localDiagnostics} from './install-gate.mjs?v=c8833eb25623';
-import {bindAppViewport,showFullscreenControl} from './viewport.mjs?v=c8833eb25623';
+import {MapGestures,placementEdgeVelocity} from './gestures.mjs?v=c37f958b7bcb';
+import {bindMapInput} from './map-input.mjs?v=c37f958b7bcb';
+import {OrderInput} from './order-input.mjs?v=c37f958b7bcb';
+import {PlacementMode,placementWorldToScreen} from './placement-mode.mjs?v=c37f958b7bcb';
+import {PanInertia} from './pan-inertia.mjs?v=c37f958b7bcb';
+import {NativeArt} from './native-ui.mjs?v=c37f958b7bcb';
+import {GameInterface} from './game-ui.mjs?v=c37f958b7bcb';
+import {validHouse,validMission} from './campaign-state.mjs?v=c37f958b7bcb';
+import {contextAction} from './context-action.mjs?v=c37f958b7bcb';
+import {OrderFeedback} from './order-feedback.mjs?v=c37f958b7bcb';
+import {NativeAudioBridge} from './native-audio.mjs?v=c37f958b7bcb';
+import {AudioSettings} from './audio-settings.mjs?v=c37f958b7bcb';
+import {browserFeatures,isAppleMobile} from './browser-features.mjs?v=c37f958b7bcb';
+import {localDiagnostics} from './install-gate.mjs?v=c37f958b7bcb';
+import {bindAppViewport,showFullscreenControl} from './viewport.mjs?v=c37f958b7bcb';
 
 // The original SDL host names its engine. Keep the game's public page title
 // independent of that host metadata, including later pause/stop title writes.
@@ -311,7 +311,7 @@ function placementFrame(now){
   if(dt&&(vx||vy)){Module._dune_web_pan?.(-vx*dt,-vy*dt);counters.edgePans++;}
   Module._dune_web_placement_move?.(p.x,p.y);
 }
-if(inputCheckMode)import('./input-check.mjs?v=c8833eb25623').then(({mountInputCheck})=>{
+if(inputCheckMode)import('./input-check.mjs?v=c37f958b7bcb').then(({mountInputCheck})=>{
  inputCheck=mountInputCheck({canvas,read:()=>({taps:counters.taps,selectRequests:counters.selectRequests,commandRequests:counters.commandRequests,pan:counters.panEvents,inertia:panInertia.active,mode:gestures.mode,lastTap:lastMapTap,lastOrder:latestActions.lastOrder,special:latestActions.special,unitSpecial:latestActions.unitSpecial,bAvailable:latestActions.bAvailable,bKind:latestActions.bKind,orders:orders.snapshot(),selected:{kind:latestActions.selected?.kind||'none',id:latestActions.selected?.id,type:latestActions.selected?.type},ready,capturesInput:!!gameUI?.capturesInput,camera:{map:latestCamera.map,css:[latestCamera.cssWidth,latestCamera.cssHeight],output:[latestCamera.outputWidth,latestCamera.outputHeight],left:latestCamera.left,top:latestCamera.top,scale:latestCamera.scale,queued:latestCamera.queuedClicks}})});
 }).catch(e=>console.warn('Input diagnostic unavailable:',e.message));
 // Poll fast only while a legacy route/curtain is actually transitioning; idle
@@ -327,7 +327,7 @@ schedulePollState();
 window.addEventListener('beforeunload',()=>{if(pollTimer)clearTimeout(pollTimer);});
 if(!qaMode)setInterval(()=>saveGame(true),30000);
 bindAppViewport({onResize:({topInset})=>{mapHudTopInset=topInset;resizeGame();}});resizeGame();requestAnimationFrame(placementFrame);
-if(legacyMode){document.getElementById('launch').hidden=false;if(qaMode)import('./qa.mjs?v=c8833eb25623');}
+if(legacyMode){document.getElementById('launch').hidden=false;if(qaMode)import('./qa.mjs?v=c37f958b7bcb');}
 else (async()=>{try{
  // Decode the native runtime while the original PNG interface is loading.
  // If compilation wins the race, hold only this fresh boot until its interface
@@ -342,5 +342,5 @@ else (async()=>{try{
  window.__BYOP_SHELL_STAGE__='campaign';await gameUI.loadCampaign();window.__BYOP_SHELL_STAGE__='decorate';targetConfirmView=art.decorate(targetConfirm,'PLACE');targetCancelView=art.decorate(targetCancel,'CLEAR',{back:true});art.decorate(menuButton,'MENU',{ariaLabel:'Пауза — меню игры (Start)'});const fullscreenView=art.decorate(fullscreenButton,'',{ariaLabel:'FULL SCREEN'});platform.subscribe(s=>fullscreenView.update('',{ariaLabel:s.fullscreen?'EXIT FULL SCREEN':'FULL SCREEN'}));syncFullscreenControl();actionView=art.decorate(actionButton,'REPEAT',{ariaLabel:'Повторить производство'});
  window.__BYOP_SHELL_STAGE__='finish';if(startup)startup.finish();else document.getElementById('launch').hidden=true;window.__BYOP_SHELL_STAGE__='finished';pollState();
  orderFeedback.load().catch(e=>console.warn('Original order feedback unavailable:',e.message));
- if(qaMode){const {installModernQA}=await import('./qa-modern.mjs?v=c8833eb25623');await installModernQA({Module,startEngine,loadPayload,ui:gameUI,pollState});}
+ if(qaMode){const {installModernQA}=await import('./qa-modern.mjs?v=c37f958b7bcb');await installModernQA({Module,startEngine,loadPayload,ui:gameUI,pollState});}
 }catch(e){console.error(e);window.__BYOP_SHELL_STAGE__='error:'+e.message;status.textContent='Не удалось подготовить интерфейс: '+e.message;startup?.fail();document.getElementById('launch').hidden=false;}})();
