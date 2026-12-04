@@ -1,0 +1,16 @@
+{
+  "created": "2026-12-04T06:55:00+05:00",
+  "repo": "/Users/oleskarpov/Documents/My Gamedev/dune-web",
+  "commit": "3fde63b1d400294760a3a1d313d6f73c65b29a14",
+  "commit_subject": "Fix the pause round-trip audio underruns (make the full gate green) (#10)",
+  "tag": "good-20261204",
+  "branch": "stable/20261204",
+  "live_url": "https://superoles-red.github.io/dune-web/",
+  "live_build": "8aedb45fdb2c",
+  "runtime_sha256": "1cf72a7c6fd602af25cd529d22133ce4822060e47ecb58fb5dd73831d560bf81",
+  "core_sha256": "d7c8406616337c2c95466e7ac86afc963a60aeb0730399a9722c2bed7ebbd123",
+  "acceptance": "20261203T143644Z-8120589 — ACCEPTED (24/24 + visual 14/14)",
+  "chrome": "158.0.8127.108",
+  "node": "v24.16.0",
+  "note": "T-012 was merged while the plan was being reviewed; froze the current main 3fde63b instead of the planned fac040a."
+}

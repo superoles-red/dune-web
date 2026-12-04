@@ -1,0 +1,1460 @@
+{
+  "label": "baseline-old-map-2x",
+  "legacy": true,
+  "created": "2026-12-04T03:27:43.066Z",
+  "env": {
+    "url": "http://127.0.0.1:4781/",
+    "legacy": true,
+    "commit": "3fde63b1d400294760a3a1d313d6f73c65b29a14",
+    "runtimeSha": "1cf72a7c6fd602af25cd529d22133ce4822060e47ecb58fb5dd73831d560bf81",
+    "buildStamp": "8aedb45fdb2c",
+    "viewport": "390x844",
+    "dpr": 3,
+    "throttle": 2,
+    "chrome": "Google Chrome 158.0.8127.108",
+    "node": "v24.16.0",
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 404 (File not found)",
+      "console: Failed to load resource: the server responded with a status of 404 (File not found)",
+      "console: Failed to load resource: the server responded with a status of 404 (File not found)",
+      "console: Failed to load resource: the server responded with a status of 404 (File not found)"
+    ]
+  },
+  "runs": [
+    {
+      "repeat": 1,
+      "scenarios": [
+        {
+          "name": "map-idle",
+          "seconds": 15,
+          "wallMs": 15071.013041999999,
+          "cdp": {
+            "wallMs": 15071.013041999999,
+            "taskMs": 6635.693,
+            "scriptMs": 6353.192,
+            "layoutMs": 0,
+            "styleMs": 15.186,
+            "duty": 0.44029508709916226,
+            "heapBytes": 4883872,
+            "nodes": 120
+          },
+          "raf": {
+            "frames": 900,
+            "fps": 59.736898785449284,
+            "p50": 16.665000000000873,
+            "p95": 16.670000000000073,
+            "max": 66.66499999999996,
+            "dropped": 2
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 6897
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 1161
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 599
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 519
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 482
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 445
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 271
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 216
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 190
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 157
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 132
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 128
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 125
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 94
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 92
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 89
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 83
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 62
+            },
+            {
+              "key": "wasm-function[373] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 46
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 39
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 38
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 36
+            },
+            {
+              "key": "wasm-function[387] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 34
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 33
+            },
+            {
+              "key": "wasm-function[315] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 25
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/1-map-idle.png"
+        },
+        {
+          "name": "map-pan",
+          "seconds": 12,
+          "wallMs": 12042.944583,
+          "cdp": {
+            "wallMs": 12042.944583,
+            "taskMs": 5667.313,
+            "scriptMs": 5263.499000000001,
+            "layoutMs": 0,
+            "styleMs": 13.707999999999998,
+            "duty": 0.47059196867849606,
+            "heapBytes": 5328432,
+            "nodes": 120
+          },
+          "raf": {
+            "frames": 722,
+            "fps": 60.00238513636207,
+            "p50": 16.665000000000873,
+            "p95": 16.67000000000189,
+            "max": 16.67000000000189,
+            "dropped": 0
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 339,
+              "cameraY": 938,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 339,
+              "top": 704,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 304.1924,
+                "viewY": 772.0938,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 5244
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 964
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 481
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 399
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 385
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 354
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 281
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 208
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 176
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 146
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 106
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 104
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 98
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 75
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 75
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 69
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 65
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 59
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 37
+            },
+            {
+              "key": "wasm-function[1250] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 35
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 34
+            },
+            {
+              "key": "wasm-function[373] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 34
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 33
+            },
+            {
+              "key": "wasm-function[259] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 29
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 28
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/1-map-pan.png"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "scenarios": [
+        {
+          "name": "map-idle",
+          "seconds": 15,
+          "wallMs": 15072.779124999997,
+          "cdp": {
+            "wallMs": 15072.779124999997,
+            "taskMs": 7241.647000000001,
+            "scriptMs": 6841.130999999999,
+            "layoutMs": 0,
+            "styleMs": 15.294000000000002,
+            "duty": 0.48044537373926405,
+            "heapBytes": 4489760,
+            "nodes": 116
+          },
+          "raf": {
+            "frames": 901,
+            "fps": 59.803273117433115,
+            "p50": 16.66500000000042,
+            "p95": 16.670000000000073,
+            "max": 66.66499999999996,
+            "dropped": 1
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 6354
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 1226
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 590
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 575
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 559
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 431
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 282
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 273
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 207
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 178
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 147
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 125
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 108
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 106
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 94
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 90
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 81
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 67
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 65
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 48
+            },
+            {
+              "key": "wasm-function[373] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 46
+            },
+            {
+              "key": "wasm-function[432] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 37
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 37
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 35
+            },
+            {
+              "key": "wasm-function[259] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 31
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/2-map-idle.png"
+        },
+        {
+          "name": "map-pan",
+          "seconds": 12,
+          "wallMs": 12107.465917000001,
+          "cdp": {
+            "wallMs": 12107.465917000001,
+            "taskMs": 5941.494000000001,
+            "scriptMs": 5502.3859999999995,
+            "layoutMs": 0,
+            "styleMs": 12.725000000000003,
+            "duty": 0.4907297729128929,
+            "heapBytes": 4950656,
+            "nodes": 116
+          },
+          "raf": {
+            "frames": 726,
+            "fps": 60.00238025971278,
+            "p50": 16.665000000000873,
+            "p95": 16.67000000000189,
+            "max": 16.67000000000189,
+            "dropped": 0
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 348,
+              "cameraY": 930,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 348,
+              "top": 696,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 304.5352,
+                "viewY": 771.7891,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 5000
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 982
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 517
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 413
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 382
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 367
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 325
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 229
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 183
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 178
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 101
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 98
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 92
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 77
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 73
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 73
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 73
+            },
+            {
+              "key": "wasm-function[259] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 51
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 49
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 47
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 39
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 33
+            },
+            {
+              "key": "pushPCM @ http://127.0.0.1:4781/native-audio.mjs?v=20261113-feedback:65",
+              "samples": 30
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 27
+            },
+            {
+              "key": "wasm-function[373] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 26
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/2-map-pan.png"
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "scenarios": [
+        {
+          "name": "map-idle",
+          "seconds": 15,
+          "wallMs": 15081.597541000003,
+          "cdp": {
+            "wallMs": 15081.597541000003,
+            "taskMs": 7253.373999999999,
+            "scriptMs": 6861.39,
+            "layoutMs": 0,
+            "styleMs": 16.432,
+            "duty": 0.48094202091531585,
+            "heapBytes": 4496316,
+            "nodes": 116
+          },
+          "raf": {
+            "frames": 902,
+            "fps": 59.80349711226018,
+            "p50": 16.664999999999964,
+            "p95": 16.670000000000073,
+            "max": 66.65999999999985,
+            "dropped": 1
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 6339
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 1197
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 636
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 580
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 506
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 435
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 294
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 255
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 210
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 201
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 149
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 137
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 109
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 107
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 101
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 91
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 86
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 71
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 62
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 56
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 50
+            },
+            {
+              "key": "wasm-function[259] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 41
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 40
+            },
+            {
+              "key": "wasm-function[373] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 35
+            },
+            {
+              "key": "pushPCM @ http://127.0.0.1:4781/native-audio.mjs?v=20261113-feedback:65",
+              "samples": 31
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/3-map-idle.png"
+        },
+        {
+          "name": "map-pan",
+          "seconds": 12,
+          "wallMs": 12108.117375000002,
+          "cdp": {
+            "wallMs": 12108.117375000002,
+            "taskMs": 5843.513999999999,
+            "scriptMs": 5403.714999999999,
+            "layoutMs": 0,
+            "styleMs": 14.14,
+            "duty": 0.48261127795682596,
+            "heapBytes": 4987652,
+            "nodes": 116
+          },
+          "raf": {
+            "frames": 726,
+            "fps": 60.002405055078654,
+            "p50": 16.665000000000873,
+            "p95": 16.67000000000189,
+            "max": 16.67000000000189,
+            "dropped": 0
+          },
+          "longtasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "host": null,
+          "camera": {
+            "before": {
+              "cameraX": 295,
+              "cameraY": 839,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 295,
+              "top": 605,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 302.5166,
+                "viewY": 768.3232,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            },
+            "after": {
+              "cameraX": 348,
+              "cameraY": 930,
+              "nativeCameraX": 295,
+              "nativeCameraY": 839,
+              "zoom": 100,
+              "left": 348,
+              "top": 696,
+              "worldWidth": 320,
+              "worldHeight": 693,
+              "scale": 1.21875,
+              "scaleY": 1.21875,
+              "drawableScale": 3.65625,
+              "width": 390,
+              "height": 844,
+              "cssWidth": 390,
+              "cssHeight": 844,
+              "outputWidth": 1170,
+              "outputHeight": 2532,
+              "map": 1,
+              "context": 1,
+              "queuedClicks": 0,
+              "uiX": 0,
+              "uiY": 285.5,
+              "uiScale": 1.21875,
+              "cursorHidden": 1,
+              "minimap": {
+                "visible": 1,
+                "x": 292.5,
+                "y": 746.5,
+                "width": 78,
+                "height": 78,
+                "viewX": 304.5352,
+                "viewY": 771.7891,
+                "viewWidth": 12.1875,
+                "viewHeight": 26.3936,
+                "originX": 32,
+                "originY": 32,
+                "units": 32
+              }
+            }
+          },
+          "audio": null,
+          "canvas": {
+            "id": "canvas",
+            "width": 1170,
+            "height": 2532,
+            "cssWidth": 390,
+            "cssHeight": 844,
+            "dpr": 3
+          },
+          "scene": null,
+          "view": null,
+          "presentationCalls": {},
+          "presentationMs": {},
+          "copiedBytes": {},
+          "profile": [
+            {
+              "key": "(idle) @ :-1",
+              "samples": 5142
+            },
+            {
+              "key": "wasm-function[248] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 988
+            },
+            {
+              "key": "wasm-function[381] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 485
+            },
+            {
+              "key": "wasm-function[260] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 455
+            },
+            {
+              "key": "wasm-function[378] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 380
+            },
+            {
+              "key": "wasm-function[372] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 358
+            },
+            {
+              "key": "(program) @ :-1",
+              "samples": 307
+            },
+            {
+              "key": "wasm-function[313] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 198
+            },
+            {
+              "key": "wasm-function[371] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 188
+            },
+            {
+              "key": "wasm-function[401] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 164
+            },
+            {
+              "key": "wasm-function[419] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 110
+            },
+            {
+              "key": "__emscripten_memcpy_js @ http://127.0.0.1:4781/engine/dune_web.js?v=20261123-map-safe-area:0",
+              "samples": 97
+            },
+            {
+              "key": "wasm-function[302] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 82
+            },
+            {
+              "key": "wasm-function[390] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 74
+            },
+            {
+              "key": "wasm-function[389] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 70
+            },
+            {
+              "key": "wasm-function[435] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 70
+            },
+            {
+              "key": "wasm-function[352] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 61
+            },
+            {
+              "key": "texSubImage2D @ :-1",
+              "samples": 48
+            },
+            {
+              "key": "wasm-function[436] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 44
+            },
+            {
+              "key": "postMessage @ :-1",
+              "samples": 41
+            },
+            {
+              "key": "wasm-function[377] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 39
+            },
+            {
+              "key": "wasm-function[420] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 38
+            },
+            {
+              "key": "pushPCM @ http://127.0.0.1:4781/native-audio.mjs?v=20261113-feedback:65",
+              "samples": 33
+            },
+            {
+              "key": "wasm-function[259] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 30
+            },
+            {
+              "key": "wasm-function[1250] @ http://127.0.0.1:4781/engine/dune_web.wasm?v=6a8da54436ec0946:0",
+              "samples": 29
+            }
+          ],
+          "screenshot": "test-results/perf/20261204T032613Z-baseline-old-map-2x/screens/3-map-pan.png"
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "map-idle": {
+      "runs": 3,
+      "duty": 0.48044537373926405,
+      "taskMs": 7241.647000000001,
+      "scriptMs": 6841.130999999999,
+      "fps": 59.803273117433115,
+      "p95": 16.670000000000073,
+      "maxFrame": 66.66499999999996,
+      "longTasks": 0,
+      "expandedCalls": 0,
+      "expandedMs": 0,
+      "expandedFrameMs": 0,
+      "hudFrameMs": 0,
+      "drawFrameMs": 0,
+      "audioPumpMs": 0,
+      "putImageDataBytes": 0,
+      "drawImagePixels": 0,
+      "underruns": 0
+    },
+    "map-pan": {
+      "runs": 3,
+      "duty": 0.48261127795682596,
+      "taskMs": 5843.513999999999,
+      "scriptMs": 5403.714999999999,
+      "fps": 60.00238513636207,
+      "p95": 16.67000000000189,
+      "maxFrame": 16.67000000000189,
+      "longTasks": 0,
+      "expandedCalls": 0,
+      "expandedMs": 0,
+      "expandedFrameMs": 0,
+      "hudFrameMs": 0,
+      "drawFrameMs": 0,
+      "audioPumpMs": 0,
+      "putImageDataBytes": 0,
+      "drawImagePixels": 0,
+      "underruns": 0
+    }
+  }
+}
